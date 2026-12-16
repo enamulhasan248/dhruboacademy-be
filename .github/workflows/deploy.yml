@@ -1,0 +1,30 @@
+# Push to "production" or "staging" -> the VPS pulls that branch and rebuilds that environment.
+# Needs one repository secret: VPS_DEPLOY_KEY (private SSH key of the VPS "deploy" user; it can only run deploys).
+name: Deploy
+on:
+  push:
+    branches: [production, staging]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  VPS: 187.124.141.168
+  VPS_HOST_KEY: "187.124.141.168 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILKLZ/CvIWtUrnB0ngFlIQBAebV4/LY24E4WQkqMCttT"
+
+jobs:
+  deploy:
+    if: github.ref_name == 'production' || github.ref_name == 'staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Deploy be ${{ github.ref_name }}
+        env:
+          KEY: ${{ secrets.VPS_DEPLOY_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          echo "$VPS_HOST_KEY" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -o ServerAliveInterval=30 deploy@$VPS "be ${{ github.ref_name }}"

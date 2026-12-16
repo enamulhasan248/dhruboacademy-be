@@ -1,0 +1,36 @@
+# # deps / build
+node_modules/
+.next/
+out/
+dist/
+dist-worker/
+.turbo/
+coverage/
+*.tsbuildinfo
+
+# # generated
+**/src/generated/
+
+# # secrets
+.env
+.env.*
+!.env.example
+Documents/Credentials.txt
+
+# # local scratch
+.tmp/
+map.txt
+*.log
+.DS_Store
+Thumbs.db
+
+# Required: exceeds GitHub 100MB file limit; restore with pnpm install
+node_modules/
+
+# VM storage keys (infra/vm)
+infra/vm/seaweedfs-s3.json
+infra/vm/rclone/
+infra/vm/backups/
+
+# deploy: per-environment secrets live on the server, never here
+deploy/*.env

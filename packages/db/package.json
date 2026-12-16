@@ -1,0 +1,24 @@
+{
+  "name": "@shikhi/db",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "generate": "prisma generate",
+    "build": "prisma generate && tsc -p tsconfig.build.json && node -e \"require('fs').writeFileSync('dist/package.json','{\\\"type\\\":\\\"commonjs\\\"}')\"",
+    "check:schema": "python tools/check_schema.py",
+    "gen:audit": "python tools/gen_audit_triggers.py > prisma/sql/002_audit_triggers.sql",
+    "test:db": "bash tools/test-db.sh",
+    "db:setup": "node tools/setup-db.mjs"
+  },
+  "devDependencies": {
+    "mysql2": "^3.11.0",
+    "prisma": "^7.0.0",
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "@prisma/adapter-mariadb": "^7.0.0",
+    "@prisma/client": "^7.0.0"
+  }
+}

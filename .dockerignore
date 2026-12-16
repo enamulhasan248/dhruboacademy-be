@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/dist-worker
+**/.next
+**/.turbo
+**/src/generated
+**/.env
+Documents
+Agentic_AI_Docs
+.git

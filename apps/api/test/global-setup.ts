@@ -1,0 +1,33 @@
+// Builds edtech_api_test from the same three SQL sources as the DB suite, flushes Redis db 15, creates the bucket.
+// Set API_TEST_REUSE_DB=1 to skip the rebuild (fast reruns; tests create their own rows).
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import Redis from 'ioredis';
+import './env';
+import { loadEnv } from '../src/config/env';
+import { S3ObjectStorage } from '../src/ports/object-storage';
+
+export default async function globalSetup() {
+  const env = loadEnv();
+  const dbDir = join(__dirname, '..', '..', '..', 'packages', 'db');
+  if (process.env.API_TEST_REUSE_DB !== '1') {
+    const tmp = join(dbDir, '.tmp');
+    mkdirSync(tmp, { recursive: true });
+    const prismaCli = require.resolve('prisma/build/index.js', { paths: [dbDir] });
+    const init = execFileSync(process.execPath, [prismaCli, 'migrate', 'diff', '--from-empty', '--to-schema', 'prisma/schema.prisma', '--script'], {
+      cwd: dbDir,
+      encoding: 'utf8',
+    });
+    writeFileSync(join(tmp, '000_init_api.sql'), init);
+    execFileSync(process.execPath, ['tools/apply-sql.mjs', '.tmp/000_init_api.sql', 'prisma/sql/001_rules.sql', 'prisma/sql/002_audit_triggers.sql', 'prisma/sql/003_new_items.sql'], {
+      cwd: dbDir,
+      env: { ...process.env, TEST_DATABASE_URL: env.DATABASE_URL },
+      stdio: 'inherit',
+    });
+  }
+  const redis = new Redis(env.REDIS_URL);
+  await redis.flushdb();
+  redis.disconnect();
+  await new S3ObjectStorage(env).ensureBucket();
+}

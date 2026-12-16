@@ -1,0 +1,53 @@
+# Local MySQL matching the production settings the schema relies on.
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+    command:
+      - --default-time-zone=+00:00            # DATETIME columns hold UTC
+      - --character-set-server=utf8mb4        # Bangla text (X-10)
+      - --collation-server=utf8mb4_unicode_ci   # must match the collation Prisma gives tables
+      - --log-bin-trust-function-creators=1   # triggers / functions with binlog on
+      - --innodb-lock-wait-timeout=10
+    ports:
+      - "3307:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-proot"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Queues, rate limits, caches (Arch §8). AOF so queued jobs survive a restart.
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # S3 stand-in for local development (MinIO images are no longer published; D-040).
+  # S3 API on :8333, credentials in infra/local/seaweedfs-s3.json; buckets are created by the app / tests.
+  s3:
+    image: chrislusf/seaweedfs:4.56
+    command: ["server", "-s3", "-s3.config=/etc/seaweedfs/s3.json", "-dir=/data"]
+    volumes:
+      - ./infra/local/seaweedfs-s3.json:/etc/seaweedfs/s3.json:ro
+    ports:
+      - "8333:8333"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8333/healthz || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  # Catches all outgoing email locally; UI on http://localhost:8025.
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "1025:1025"
+      - "8025:8025"

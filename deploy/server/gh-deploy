@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Installed on the VPS as /opt/dhruboacademy/bin/gh-deploy and set as the forced command of the GitHub Actions key
+# in ~deploy/.ssh/authorized_keys, so that key can only run: "<be|fe> <production|staging>".
+set -euo pipefail
+read -r repo env extra <<<"${SSH_ORIGINAL_COMMAND:-}"
+case "$repo:$env:${extra:-}" in
+  be:production: | be:staging: | fe:production: | fe:staging:) ;;
+  *) echo "usage: be|fe production|staging" >&2; exit 2 ;;
+esac
+# One build at a time: two parallel image builds can run the 8 GB VPS out of memory.
+exec 9>/opt/dhruboacademy/.deploy.lock
+flock 9
+cd "/opt/dhruboacademy/$env/$repo"
+git fetch -q origin "$env"
+git reset -q --hard "origin/$env"
+exec bash deploy/deploy.sh "$env"
