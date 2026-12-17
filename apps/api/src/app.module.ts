@@ -13,6 +13,7 @@ import { InfraModule } from './infra/infra.module';
 import { RedisService } from './infra/redis';
 import { QueueModule } from './jobs/queue.module';
 import { CommunityModule } from './modules/community/community.module';
+import { SiteModule } from './modules/site/site.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { AuditModule } from './modules/audit/audit.controller';
@@ -34,7 +35,7 @@ import { PortsModule } from './ports/ports.module';
 type Imports = NonNullable<DynamicModule['imports']>;
 
 /** Domain modules shared by the API and the worker (added slice by slice). */
-export const DOMAIN_MODULES: Imports = [SettingsModule, NotificationsModule, UsersModule, AnalyticsModule, AuthModule, CoursesModule, QuizzesModule, ContentModule, MediaModule, LearningModule, PaymentsModule, CommerceModule, PayoutsModule, AuditModule, OpsModule, AdminModule, CommunityModule];
+export const DOMAIN_MODULES: Imports = [SettingsModule, NotificationsModule, UsersModule, AnalyticsModule, AuthModule, CoursesModule, QuizzesModule, ContentModule, MediaModule, LearningModule, PaymentsModule, CommerceModule, PayoutsModule, AuditModule, OpsModule, AdminModule, CommunityModule, SiteModule];
 
 /** HTTP process. Guards run in the pipeline order of Arch §4: throttle → JWT → roles → course role. */
 @Module({})

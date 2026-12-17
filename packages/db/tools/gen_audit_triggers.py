@@ -63,6 +63,10 @@ AUDITED: dict[str, dict] = {
     "ad_spend": dict(course="NULL", target="NULL"),
     "course_reviews": dict(course="{R}.course_id", target="{R}.user_id"),
     "node_restore_requests": dict(course="{R}.course_id", target="{R}.requested_by_id"),
+    # Content JSON is large and kept whole in site_page_versions: record that it changed, not the value.
+    "site_pages": dict(course="NULL", target="NULL", row_id="{R}.page", omit={"content", "draft"},
+                       ignore={"draft_saved_at"}),
+    "site_page_versions": dict(course="NULL", target="NULL", omit={"content"}),
 }
 
 
