@@ -8,7 +8,7 @@ apps/api          API (dist/main.js) and worker (dist/worker.js): one image, two
 packages/db       Prisma schema, migrations, SQL triggers
 packages/emails   email templates
 packages/shared   API contract types (a copy also lives in the frontend repo: keep both in step)
-deploy/           VPS stack: docker-compose.yml, deploy.sh, edge/ (shared Caddy), server/gh-deploy
+deploy/           VPS stack: docker-compose.yml, deploy.sh, nginx/ (host nginx site), server/gh-deploy
 ```
 
 ## Branches and environments
@@ -32,17 +32,25 @@ pnpm install && pnpm db:setup
 pnpm --filter @shikhi/api dev
 ```
 
-## The server (Hostinger KVM 2, Ubuntu 24.04, 187.124.141.168)
+## The server (Hostinger KVM 2, Ubuntu 24.04, 187.124.141.168) — shared with another site
+The VPS also runs another website (its own nginx sites, ufw, Postgres). Never edit its files. Dhrubo Academy only owns
+`/opt/dhruboacademy`, the `dhrubo-*` Docker projects, `/etc/nginx/sites-available/dhruboacademy` (+ `dhruboacademy-*.conf`,
+`dhruboacademy-*.htpasswd`) and the `dhruboacademy.tech` certificate. Root cannot log in over SSH: use the sudo user.
+
+Traffic: host nginx (80/443, Let's Encrypt via certbot webroot) → containers on 127.0.0.1:
+web 3101/3102, api 4101/4102, files 8301/8302, Mailpit 8401/8402 (production/staging). Install or change the nginx
+site as described at the top of `deploy/nginx/dhruboacademy.conf` (always `sudo nginx -t` before reloading).
+Staging and Mailpit passwords: `/etc/nginx/dhruboacademy-staging.htpasswd`, `/etc/nginx/dhruboacademy-mail.htpasswd`
+(change one: `printf 'user:%s\n' "$(openssl passwd -apr1 'new-password')" | sudo tee <file>`).
 ```
 /opt/dhruboacademy/
-  edge.env                     basic-auth users for staging and Mailpit (see deploy/edge.env.example)
   bin/gh-deploy                the only command the GitHub Actions key may run
   production/  be/ fe/         clones on branch production
                be.env fe.env seaweedfs-s3.json
   staging/     be/ fe/  be.env fe.env seaweedfs-s3.json
 ```
-Secrets live only in those files (chmod 600, never in git). Docker projects: `dhrubo-edge` (Caddy, ports 80/443),
-`dhrubo-<env>-be`, `dhrubo-<env>-fe`, joined by the `dhrubo-edge` network.
+Secrets live only in those files (chmod 600, never in git). Docker projects: `dhrubo-<env>-be`, `dhrubo-<env>-fe`,
+joined by the `dhrubo-edge` network (SSR and revalidation go container to container).
 
 Manual deploy: `sudo -iu deploy`, then `SSH_ORIGINAL_COMMAND="be staging" /opt/dhruboacademy/bin/gh-deploy`.
 

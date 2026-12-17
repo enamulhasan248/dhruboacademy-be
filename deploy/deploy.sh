@@ -3,6 +3,7 @@
 #   bash deploy/deploy.sh production|staging
 # Normally started by deploy/server/gh-deploy (GitHub Actions push), which pulls the branch first.
 set -euo pipefail
+docker network inspect dhrubo-edge >/dev/null 2>&1 || docker network create dhrubo-edge >/dev/null
 APP_ENV=${1:?usage: deploy.sh production|staging}
 case "$APP_ENV" in production|staging) ;; *) echo "unknown environment: $APP_ENV" >&2; exit 2 ;; esac
 export APP_ENV ENV_DIR=/opt/dhruboacademy/$APP_ENV
@@ -15,10 +16,5 @@ dc up -d --wait mysql redis s3 mailpit
 dc run --rm --no-deps api sh -c "cd /app/packages/db && node tools/setup-db.mjs"
 dc up -d --wait --remove-orphans
 
-# The shared proxy follows the production branch.
-if [ "$APP_ENV" = production ]; then
-  docker compose -p dhrubo-edge -f edge/docker-compose.yml up -d
-  docker compose -p dhrubo-edge -f edge/docker-compose.yml exec -T caddy caddy reload --config /etc/caddy/Caddyfile
-fi
 docker image prune -f >/dev/null
 echo "backend $APP_ENV deployed"
