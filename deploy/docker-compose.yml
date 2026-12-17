@@ -53,11 +53,18 @@ services:
     <<: *logging
     image: chrislusf/seaweedfs:4.56
     restart: unless-stopped
+    # The keys file stays chmod 600 on the host (uid 1000 there is another site's user): the container starts as root,
+    # copies it for its own "seaweed" user, then the image's entrypoint drops privileges.
+    entrypoint: ["sh", "-c", "install -D -o seaweed -g seaweed -m 400 /run/s3-keys.json /etc/seaweedfs/s3.json && exec /entrypoint.sh \"$$@\"", "--"]
     command: ["server", "-s3", "-s3.config=/etc/seaweedfs/s3.json", "-dir=/data"]
     ports: ["127.0.0.1:${S3_PORT}:8333"]
     volumes:
-      - ${ENV_DIR}/seaweedfs-s3.json:/etc/seaweedfs/s3.json:ro
+      - ${ENV_DIR}/seaweedfs-s3.json:/run/s3-keys.json:ro
       - s3:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8333/healthz || exit 1"]
+      interval: 5s
+      retries: 40
 
   # Catches every outgoing email (no real email/SMS/OTP provider yet). UI at mail[-staging].<domain>, password-protected.
   mailpit:
