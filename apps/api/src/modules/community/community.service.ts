@@ -85,9 +85,11 @@ export class CommunityService {
   }
 
   // ---- contact form ----
-  async contact(ctx: RequestCtx, d: { name: string; email: string; message: string; locale?: 'en' | 'bn' }) {
+  async contact(ctx: RequestCtx, d: { name: string; email?: string; phone?: string; message: string; locale?: 'en' | 'bn' }) {
+    // Phone is stored in one form (+8801XXXXXXXXX) so the inbox can call or WhatsApp it directly.
+    const phone = d.phone ? `+880${d.phone.replace(/^(\+?880|0)/, '')}` : null;
     await withSystem(this.prisma.db, 'contact-form', (tx) =>
-      tx.contactMessage.create({ data: { name: d.name, email: d.email, message: d.message, locale: d.locale ?? ctx.locale ?? 'bn', userId: ctx.userId ?? null } }),
+      tx.contactMessage.create({ data: { name: d.name, email: d.email ?? null, phone, message: d.message, locale: d.locale ?? ctx.locale ?? 'bn', userId: ctx.userId ?? null } }),
     );
   }
 

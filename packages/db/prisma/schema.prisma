@@ -1648,7 +1648,10 @@ enum ContactStatus {
 model ContactMessage {
   id          String        @id @default(uuid(7)) @db.Char(36)
   name        String        @db.VarChar(150)
-  email       String        @db.VarChar(254)
+  /// Email or phone (at least one, CHECK in 004): the form takes either.
+  email       String?       @db.VarChar(254)
+  /// Bangladeshi mobile, stored as +8801XXXXXXXXX.
+  phone       String?       @db.VarChar(20)
   message     String        @db.Text
   locale      Locale        @default(bn)
   /// Set when the sender was signed in.
@@ -1663,4 +1666,44 @@ model ContactMessage {
 
   @@index([status, createdAt])
   @@map("contact_messages")
+}
+
+// ----------------------------------------------------------------------------
+// Site pages (W3-28…30): admin-editable text and images of /about and /contact
+// ----------------------------------------------------------------------------
+
+/// One row per editable page. version 0 = never published (only a draft exists).
+model SitePage {
+  /// 'about' | 'contact' (CHECK in 004).
+  page          String    @id @db.VarChar(32)
+  version       Int       @default(0) @db.UnsignedInt
+  /// Live content (bilingual JSON, shape checked by the API). NULL while version = 0.
+  content       Json?
+  publishedAt   DateTime? @map("published_at")
+  publishedById String?   @map("published_by_id") @db.Char(36)
+  draft         Json?
+  draftSavedAt  DateTime? @map("draft_saved_at")
+  draftById     String?   @map("draft_by_id") @db.Char(36)
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  versions SitePageVersion[]
+
+  @@map("site_pages")
+}
+
+/// Every published version, kept so an admin can bring one back. Append-only.
+model SitePageVersion {
+  id            String   @id @default(uuid(7)) @db.Char(36)
+  page          String   @db.VarChar(32)
+  version       Int      @db.UnsignedInt
+  content       Json
+  note          String?  @db.VarChar(120)
+  publishedById String   @map("published_by_id") @db.Char(36)
+  publishedAt   DateTime @default(now()) @map("published_at")
+
+  sitePage SitePage @relation(fields: [page], references: [page], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([page, version])
+  @@map("site_page_versions")
 }
