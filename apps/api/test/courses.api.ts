@@ -4,6 +4,7 @@ import { loadEnv } from '../src/config/env';
 import { RedisService } from '../src/infra/redis';
 import { JobRegistry } from '../src/jobs/job-registry';
 import { CourseCache } from '../src/modules/courses/course-cache';
+import { withSystem } from '@shikhi/db';
 import { bearer, createTestApp, createUser, expectMatrix, personas, resetRateLimits, type TestApp } from './helpers';
 
 let t: TestApp;
@@ -180,5 +181,20 @@ describe('hashtags (W2-04, W2-06, W1-02)', () => {
     expect(await ids(`q=%23${tag.slice(1)}`)).not.toContain(c.id);
     expect((await t.http().get(api(`/courses/${c.slug}`))).body.hashtags).toEqual(['physics', tag]);
     expect((await t.http().get(api('/hashtags'))).body).toEqual(expect.arrayContaining([{ tag, courses: 1 }]));
+  });
+});
+
+describe('thumbnail size (W2-06)', () => {
+  it('a course thumbnail is at most 5 MB', async () => {
+    const c = (await t.http().post(api('/courses')).set(as('COURSE_ADMIN')).send({ title: `Thumb ${Date.now()}` })).body;
+    const image = (sizeBytes: number) =>
+      withSystem(t.prisma, 'test', (tx) =>
+        tx.mediaAsset.create({ data: { courseId: c.id, kind: 'IMAGE', provider: 'S3', storageKey: `courses/${c.id}/${sizeBytes}/f`, originalFilename: 'f.jpg', mimeType: 'image/jpeg', sizeBytes, status: 'READY', createdById: p.users.COURSE_ADMIN.id } }),
+      );
+    const big = await image(5 * 1024 * 1024 + 1);
+    const r = await t.http().patch(api(`/courses/${c.id}`)).set(as('COURSE_ADMIN')).send({ lockVersion: c.lockVersion, thumbnailMediaId: big.id });
+    expect(r.body.details.fields).toEqual({ thumbnailMediaId: 'FILE_TOO_LARGE' });
+    const ok = await image(5 * 1024 * 1024);
+    await t.http().patch(api(`/courses/${c.id}`)).set(as('COURSE_ADMIN')).send({ lockVersion: c.lockVersion, thumbnailMediaId: ok.id }).expect(200);
   });
 });
