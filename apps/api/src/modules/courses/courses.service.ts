@@ -13,6 +13,8 @@ type CourseRow = Prisma.CourseGetPayload<object>;
 
 export const money = (d: Prisma.Decimal | null | undefined) => (d == null ? null : d.toFixed(2));
 
+export const THUMBNAIL_MAX_BYTES = 5 * 1024 * 1024;
+
 /** The stored hashtags column (JSON array or NULL) as a list. */
 export const tagsOf = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 
@@ -265,6 +267,8 @@ export class CoursesService {
     const m = await this.prisma.db.mediaAsset.findUnique({ where: { id: mediaId } });
     if (!m || m.courseId !== courseId || m.status === 'DELETED') throw new AppError('VALIDATION_FAILED', { fields: { thumbnailMediaId: 'INVALID' } });
     if (m.kind !== 'IMAGE') throw new AppError('MEDIA_KIND_MISMATCH');
+    // Course thumbnails: at most 5 MB (client update 2026-12-19); other course images keep the media limit.
+    if (Number(m.sizeBytes ?? 0) > THUMBNAIL_MAX_BYTES) throw new AppError('VALIDATION_FAILED', { fields: { thumbnailMediaId: 'FILE_TOO_LARGE' }, maxBytes: THUMBNAIL_MAX_BYTES });
     if (m.status !== 'READY') throw new AppError('MEDIA_NOT_READY');
   }
 

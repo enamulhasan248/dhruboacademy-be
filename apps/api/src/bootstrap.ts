@@ -24,6 +24,6 @@ export function configureApp(app: INestApplication, env: Env) {
 }
 
 export function openApiDocument(app: INestApplication): OpenAPIObject {
-  const config = new DocumentBuilder().setTitle('Shikhi API').setVersion('1').addBearerAuth().build();
+  const config = new DocumentBuilder().setTitle('Dhrubo Academy API').setVersion('1').addBearerAuth().build();
   return SwaggerModule.createDocument(app, config);
 }
