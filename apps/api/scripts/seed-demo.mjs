@@ -70,12 +70,12 @@ async function upload(token, courseId, kind, filename, mimeType, bytes) {
 const users = {
   admin: { email: 'admin@shikhi.example', fullName: 'Imran Chowdhury', role: 'PLATFORM_ADMIN', preferredLocale: 'en' },
   nusrat: { email: 'nusrat@shikhi.example', fullName: 'Nusrat Jahan', role: 'TEACHER', bio: 'Spoken English coach with 8 years of classroom and online teaching.', preferredLocale: 'en' },
-  tanvir: { email: 'tanvir@shikhi.example', fullName: 'Tanvir Ahmed', role: 'TEACHER', bio: 'বাংলা সাহিত্যের শিক্ষক; ব্যাকরণ সহজ করে শেখান।', preferredLocale: 'bn' },
+  tanvir: { email: 'tanvir@shikhi.example', fullName: 'Tanvir Ahmed', role: 'TEACHER', bio: 'বাংলা সাহিত্যের শিক্ষক; ব্যাকরণ সহজ করে শেখান।', preferredLocale: 'en' },
   rafiq: { email: 'rafiq@shikhi.example', fullName: 'Rafiq Hasan', role: 'TEACHER', bio: 'Software engineer and mentor. Teaches programming from zero.', preferredLocale: 'en' },
-  maliha: { email: 'maliha@shikhi.example', fullName: 'Maliha Rahman', role: 'TEACHER', bio: 'এসএসসি ও এইচএসসি গণিতের শিক্ষক।', preferredLocale: 'bn' },
+  maliha: { email: 'maliha@shikhi.example', fullName: 'Maliha Rahman', role: 'TEACHER', bio: 'এসএসসি ও এইচএসসি গণিতের শিক্ষক।', preferredLocale: 'en' },
   ayesha: { email: 'ayesha@email.com', fullName: 'Ayesha Rahman', role: 'STUDENT', preferredLocale: 'en' },
-  imran: { email: 'imran.h@email.com', fullName: 'Imran Hossain', role: 'STUDENT', preferredLocale: 'bn' },
-  farhana: { email: 'farhana@email.com', fullName: 'Farhana Akter', role: 'STUDENT', preferredLocale: 'bn' },
+  imran: { email: 'imran.h@email.com', fullName: 'Imran Hossain', role: 'STUDENT', preferredLocale: 'en' },
+  farhana: { email: 'farhana@email.com', fullName: 'Farhana Akter', role: 'STUDENT', preferredLocale: 'en' },
   mahfuz: { email: 'mahfuz@email.com', fullName: 'Mahfuz Alam', role: 'STUDENT', preferredLocale: 'en' },
 }
 
@@ -100,7 +100,7 @@ const COURSES = [
   {
     by: 'tanvir',
     title: 'বাংলা ব্যাকরণ ও রচনা',
-    language: 'bn',
+    language: 'en',
     price: 1200,
     subtitle: 'ব্যাকরণের মূল নিয়ম আর ভালো রচনা লেখার কৌশল।',
     overview: doc('এই কোর্সে বাংলা ব্যাকরণের মূল বিষয়গুলো সহজ উদাহরণসহ শেখানো হয়েছে।', '## যা শিখবেন', '- সন্ধি ও সমাস\n- কারক ও বিভক্তি\n- রচনা ও অনুচ্ছেদ লেখা'),
@@ -124,7 +124,7 @@ const COURSES = [
   {
     by: 'maliha',
     title: 'এসএসসি উচ্চতর গণিত',
-    language: 'bn',
+    language: 'en',
     price: 1800,
     subtitle: 'বোর্ড পরীক্ষার জন্য ধাপে ধাপে প্রস্তুতি।',
     overview: doc('এসএসসি উচ্চতর গণিতের প্রতিটি অধ্যায় উদাহরণ ও অনুশীলনীসহ।'),
