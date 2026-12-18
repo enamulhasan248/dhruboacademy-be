@@ -2,6 +2,7 @@ import { ModulesContainer } from '@nestjs/core';
 import { PATH_METADATA } from '@nestjs/common/constants';
 import { ALL_PERMISSIONS, type PermissionKey } from '@shikhi/shared';
 import { COURSE_ROLE, PERM, ROLES, SUPER_ADMIN } from '../src/common/auth/decorators';
+import { AuthEmails } from '../src/modules/auth/auth-emails';
 import { PermissionsService } from '../src/modules/permissions/permissions.service';
 import { bearer, createCourse, createTestApp, createUser, resetRateLimits, type TestApp } from './helpers';
 
@@ -125,6 +126,12 @@ it('Super Admin creates Admins; they start with the Admin template', async () =>
   expect(r.user).toMatchObject({ role: 'PLATFORM_ADMIN', isSuperAdmin: false, mustChangePassword: true });
   const list = (await t.http().get(api('/admin/admins')).set(S)).body;
   expect(list.find((x: { id: string }) => x.id === r.user.id).permissions).toBeGreaterThan(0);
+  // Welcome email (sign-in link only; the temporary password is never emailed).
+  const ev = await t.prisma.outboxEvent.findFirstOrThrow({ where: { eventType: 'ADMIN_CREATED', aggregateId: r.user.id } });
+  expect(await t.app.get(AuthEmails).teacherWelcome({ outboxId: String(ev.id), aggregateId: r.user.id, payload: ev.payload as Record<string, unknown> })).toBe('sent');
+  const log = await t.prisma.notificationLog.findFirstOrThrow({ where: { userId: r.user.id } });
+  expect(log).toMatchObject({ template: 'admin_welcome', status: 'SENT' });
+  expect(JSON.stringify(log.payload)).not.toContain(r.tempPassword);
 });
 
 it('start-up gives existing staff without permissions a copy of their template', async () => {

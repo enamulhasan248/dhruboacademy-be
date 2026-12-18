@@ -27,6 +27,7 @@ export interface TemplateData {
   verify_email: { name: string; url: string };
   password_reset: { name: string; url: string };
   teacher_welcome: { name: string; loginUrl: string; expiresInHours: number };
+  admin_welcome: { name: string; loginUrl: string; expiresInHours: number };
   receipt: { name: string; orderNo: string; courseTitle: string; amount: string; paidAt: string; url: string };
   refund_notice: { name: string; orderNo: string; courseTitle: string; amount: string; accessEnded: boolean; url: string };
   payment_review: { name: string; orderNo: string; status: string; amount: string; url: string };
@@ -46,6 +47,18 @@ const TEMPLATES: { [K in TemplateName]: (l: EmailLocale, d: TemplateData[K]) => 
     l === 'bn'
       ? { subject: `${BRAND}-এ শিক্ষক হিসেবে স্বাগতম`, greeting: hello.bn, lines: ['আপনার জন্য একটি শিক্ষক অ্যাকাউন্ট তৈরি করা হয়েছে। অ্যাডমিন আপনাকে অস্থায়ী পাসওয়ার্ড দেবেন।', `প্রথমবার লগইন করে পাসওয়ার্ড বদলান। অস্থায়ী পাসওয়ার্ড ${d.expiresInHours} ঘণ্টা পর কাজ করবে না।`], action: { label: 'লগইন করুন', url: d.loginUrl }, footer: FOOTER.bn }
       : { subject: `Welcome to ${BRAND} as a teacher`, greeting: hello.en, lines: ['A teacher account has been created for you. Your administrator will give you a temporary password.', `Sign in and change it at first login. The temporary password stops working after ${d.expiresInHours} hours.`], action: { label: 'Sign in', url: d.loginUrl }, footer: FOOTER.en },
+  // English only: Bangla was removed before admin accounts existed (W3-35).
+  admin_welcome: (_l, d) => ({
+    subject: `Welcome to ${BRAND} as an admin`,
+    greeting: hello.en,
+    lines: [
+      `An admin account has been created for you on ${BRAND}. The Super Admin will give you a temporary password.`,
+      `Sign in and change it at first login. The temporary password stops working after ${d.expiresInHours} hours.`,
+      'You will see the admin menus the Super Admin has given you.',
+    ],
+    action: { label: 'Sign in', url: d.loginUrl },
+    footer: FOOTER.en,
+  }),
   receipt: (l, d) =>
     l === 'bn'
       ? { subject: `${BRAND}: রসিদ ${d.orderNo}`, greeting: hello.bn, lines: [`আপনার পেমেন্ট সফল হয়েছে। ধন্যবাদ!`, `অর্ডার: ${d.orderNo}`, `কোর্স: ${d.courseTitle}`, `পরিমাণ: ৳ ${d.amount}`, `সময়: ${d.paidAt}`], action: { label: 'কোর্স শুরু করুন', url: d.url }, footer: FOOTER.bn }

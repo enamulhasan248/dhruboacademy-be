@@ -32,6 +32,7 @@ export class AuthEmails implements OnModuleInit {
     this.registry.handle('email', 'EMAIL_VERIFICATION_REQUESTED', verify);
     this.registry.handle('email', 'PASSWORD_RESET_REQUESTED', (j: Job<OutboxJob>) => this.passwordReset(j.data));
     this.registry.handle('email', 'TEACHER_CREATED', (j: Job<OutboxJob>) => this.teacherWelcome(j.data));
+    this.registry.handle('email', 'ADMIN_CREATED', (j: Job<OutboxJob>) => this.teacherWelcome(j.data));
   }
 
   private link(locale: string, path: string, token?: string) {
@@ -54,15 +55,17 @@ export class AuthEmails implements OnModuleInit {
     return this.mail.sendEmail({ template: 'password_reset', locale: u.preferredLocale, to: u.email, userId: u.id, dedupeKey, data: { name: u.fullName, url: this.link(u.preferredLocale, 'reset', token) } });
   }
 
+  /** Welcome for staff created by an admin: teachers (W3-04) and admins (W3-35, by role). */
   async teacherWelcome(d: OutboxJob) {
     const u = await this.users.findById(d.aggregateId);
     if (!u) return 'skipped';
+    const template = u.role === 'PLATFORM_ADMIN' ? 'admin_welcome' : 'teacher_welcome';
     return this.mail.sendEmail({
-      template: 'teacher_welcome',
+      template,
       locale: u.preferredLocale,
       to: u.email,
       userId: u.id,
-      dedupeKey: `teacher_welcome:${u.id}`,
+      dedupeKey: `${template}:${u.id}`,
       data: { name: u.fullName, loginUrl: this.link(u.preferredLocale, 'login'), expiresInHours: Number(d.payload.expiresInHours ?? 72) },
     });
   }

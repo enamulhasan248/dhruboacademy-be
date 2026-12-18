@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 
 const trim = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
 
@@ -22,4 +22,6 @@ export class RoleQuery {
 export class CreateAdminDto {
   @trim() @IsEmail() @MaxLength(254) email: string;
   @trim() @IsString() @IsNotEmpty() @MaxLength(150) fullName: string;
+  /** Welcome email with the sign-in link (the temporary password is never emailed). */
+  @IsOptional() @IsBoolean() sendWelcome = true;
 }

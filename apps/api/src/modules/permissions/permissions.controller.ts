@@ -65,7 +65,7 @@ export class PermissionsController {
   @Post('admins')
   async createAdmin(@Ctx() ctx: RequestCtx, @Body() dto: CreateAdminDto) {
     const temp = tempPassword();
-    const user = await this.users.createStaff(ctx, 'PLATFORM_ADMIN', { ...dto, sendWelcome: false }, await hashPassword(temp));
+    const user = await this.users.createStaff(ctx, 'PLATFORM_ADMIN', dto, await hashPassword(temp));
     return { user, tempPassword: temp };
   }
 }

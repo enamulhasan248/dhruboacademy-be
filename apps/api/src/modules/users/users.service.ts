@@ -134,7 +134,7 @@ export class UsersService {
             ...(await this.perms.initial(tx, role === 'TEACHER' ? 'TEACHER' : 'ADMIN')),
           },
         });
-        if (d.sendWelcome && role === 'TEACHER') await enqueue(tx, { eventType: 'TEACHER_CREATED', aggregateType: 'user', aggregateId: user.id, payload: { expiresInHours: TEMP_PASSWORD_HOURS } });
+        if (d.sendWelcome) await enqueue(tx, { eventType: role === 'TEACHER' ? 'TEACHER_CREATED' : 'ADMIN_CREATED', aggregateType: 'user', aggregateId: user.id, payload: { expiresInHours: TEMP_PASSWORD_HOURS } });
         return user;
       },
       { action: role === 'TEACHER' ? 'TEACHER_CREATED' : 'ADMIN_CREATED' },
