@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { Roles } from '../../common/auth/decorators';
+import { Perm, Roles } from '../../common/auth/decorators';
 import { IdPipe as uuid } from '../../common/ids';
 import { Ctx, type RequestCtx } from '../../common/request-context';
 import { hashPassword, tempPassword } from '../auth/password';
@@ -33,39 +33,39 @@ export class MeController {
 export class AdminUsersController {
   constructor(private readonly users: UsersService) {}
 
-  @Get('users')
+  @Perm('admin.users.view') @Get('users')
   list(@Query() q: UserListQuery) {
     return this.users.list(q);
   }
 
-  @Get('users/:id')
+  @Perm('admin.users.view') @Get('users/:id')
   get(@Param('id', uuid) id: string) {
     return this.users.adminView(id);
   }
 
-  @Post('teachers')
+  @Perm('admin.teachers.create') @Post('teachers')
   async createTeacher(@Ctx() ctx: RequestCtx, @Body() dto: CreateTeacherDto) {
     const temp = tempPassword();
-    const user = await this.users.createTeacher(ctx, dto, await hashPassword(temp));
+    const user = await this.users.createStaff(ctx, 'TEACHER', dto, await hashPassword(temp));
     return { user, tempPassword: temp }; // shown once (W3-04), never stored or emailed
   }
 
-  @HttpCode(200) @Post('users/:id/suspend')
+  @Perm('admin.users.suspend') @HttpCode(200) @Post('users/:id/suspend')
   suspend(@Ctx() ctx: RequestCtx, @Param('id', uuid) id: string, @Body() dto: ReasonDto) {
     return this.users.setStatus(ctx, id, 'SUSPENDED', dto.reason);
   }
 
-  @HttpCode(200) @Post('users/:id/reactivate')
+  @Perm('admin.users.reactivate') @HttpCode(200) @Post('users/:id/reactivate')
   reactivate(@Ctx() ctx: RequestCtx, @Param('id', uuid) id: string, @Body() dto: ReasonDto) {
     return this.users.setStatus(ctx, id, 'ACTIVE', dto.reason);
   }
 
-  @HttpCode(200) @Post('users/:id/deactivate')
+  @Perm('admin.users.deactivate') @HttpCode(200) @Post('users/:id/deactivate')
   deactivate(@Ctx() ctx: RequestCtx, @Param('id', uuid) id: string, @Body() dto: ReasonDto) {
     return this.users.setStatus(ctx, id, 'DEACTIVATED', dto.reason);
   }
 
-  @HttpCode(200) @Post('users/:id/reset-password')
+  @Perm('admin.users.resetPassword') @HttpCode(200) @Post('users/:id/reset-password')
   async resetPassword(@Ctx() ctx: RequestCtx, @Param('id', uuid) id: string, @Body() dto: ResetPasswordDto) {
     if (dto.mode === 'email') {
       await this.users.adminReset(ctx, id, 'email');

@@ -371,6 +371,15 @@ model User {
   /// unverified number; only one can verify it.
   verifiedPhone         String?    @unique @map("verified_phone") @db.VarChar(20)
   role                  UserRole   @default(STUDENT)
+  /// Top admin tier (W3-32…35): every permission, edits everyone's menu permissions, creates admins.
+  /// Set only by scripts/create-admin.mjs --super; role stays PLATFORM_ADMIN.
+  isSuperAdmin          Boolean    @default(false) @map("is_super_admin")
+  /// Menu permission keys (packages/shared permissions.ts) for admins and teachers; NULL for students and
+  /// super admins. Copied from the role template once, then edited per person.
+  permissions           Json?
+  /// Template version the permissions were last copied from (shown as "copied vN").
+  permissionsFrom       Int?       @map("permissions_from") @db.UnsignedInt
+  permissionsChangedAt  DateTime?  @map("permissions_changed_at")
   status                UserStatus @default(ACTIVE)
   statusReason          String?    @map("status_reason") @db.VarChar(500)
   preferredLocale       Locale     @default(en) @map("preferred_locale")
@@ -1708,4 +1717,20 @@ model SitePageVersion {
 
   @@unique([page, version])
   @@map("site_page_versions")
+}
+
+// ----------------------------------------------------------------------------
+// Menu permissions (W3-34): one template per role, copied to a person on account creation
+// or when the Super Admin copies it to them. Editing a template never changes existing people.
+// ----------------------------------------------------------------------------
+
+model RoleTemplate {
+  /// 'ADMIN' | 'TEACHER' (CHECK in 006).
+  role        String   @id @db.VarChar(16)
+  version     Int      @default(1) @db.UnsignedInt
+  keys        Json
+  updatedById String?  @map("updated_by_id") @db.Char(36)
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("role_templates")
 }

@@ -3,7 +3,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Prisma } from '@shikhi/db';
 import { Type } from 'class-transformer';
 import { IsDate, IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
-import { CourseRole, Roles } from '../../common/auth/decorators';
+import { CourseRole, Perm, Roles } from '../../common/auth/decorators';
 import { IdPipe } from '../../common/ids';
 import { PageQuery, pageOf, skipTake } from '../../common/pagination';
 import { PrismaService } from '../../infra/prisma.service';
@@ -55,19 +55,19 @@ export class AuditController {
   constructor(private readonly audit: AuditService) {}
 
   /** CA-04 change history of a course (course admin). */
-  @CourseRole('COURSE_ADMIN') @Get('courses/:courseId/history')
+  @Perm('studio.history.view') @CourseRole('COURSE_ADMIN') @Get('courses/:courseId/history')
   course(@Param('courseId', IdPipe) courseId: string, @Query() q: AuditQuery) {
     return this.audit.page({ courseId }, q);
   }
 
   /** A-02 per-user history. */
-  @Roles('PLATFORM_ADMIN') @Get('admin/users/:id/history')
+  @Perm('admin.users.view') @Roles('PLATFORM_ADMIN') @Get('admin/users/:id/history')
   user(@Param('id', IdPipe) id: string, @Query() q: AuditQuery) {
     return this.audit.page({ targetUserId: id }, q);
   }
 
   /** W3-23 whole log; DB_DIRECT rows are console edits outside the app. */
-  @Roles('PLATFORM_ADMIN') @Get('admin/audit')
+  @Perm('admin.audit.view') @Roles('PLATFORM_ADMIN') @Get('admin/audit')
   all(@Query() q: AuditQuery) {
     return this.audit.page({}, q);
   }

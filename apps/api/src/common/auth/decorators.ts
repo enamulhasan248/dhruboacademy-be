@@ -1,4 +1,6 @@
 import { SetMetadata } from '@nestjs/common';
+import type { PermissionKey } from '@shikhi/shared';
+import type { Request } from 'express';
 import type { AuthUser } from '../request-context';
 
 export const IS_PUBLIC = 'isPublic';
@@ -22,3 +24,16 @@ export const COURSE_ROLE = 'courseRole';
 /** Course-level role on the course behind a route param (CourseRoleGuard). Platform admins always pass. */
 export const CourseRole = (role: CourseRoleName, param = 'courseId', resource: CourseResource = 'course') =>
   SetMetadata(COURSE_ROLE, { role, param, resource } satisfies CourseRoleRule);
+
+export const PERM = 'perm';
+export type PermRule = { any: boolean; keys: PermissionKey[] | ((req: Request) => PermissionKey[]) };
+/** Menu permissions the route needs, all of them (PermissionGuard). The Super Admin always passes. */
+export const Perm = (...keys: PermissionKey[]) => SetMetadata(PERM, { any: false, keys } satisfies PermRule);
+/** At least one of these menu permissions. */
+export const PermAny = (...keys: PermissionKey[]) => SetMetadata(PERM, { any: true, keys } satisfies PermRule);
+/** Permissions that depend on the request (e.g. which site page, or a price in the body). */
+export const PermFrom = (keys: (req: Request) => PermissionKey[]) => SetMetadata(PERM, { any: false, keys } satisfies PermRule);
+
+export const SUPER_ADMIN = 'superAdmin';
+/** Super Admin only (W3-32…35); anyone else gets 404. */
+export const SuperAdmin = () => SetMetadata(SUPER_ADMIN, true);

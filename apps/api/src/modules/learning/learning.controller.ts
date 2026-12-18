@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { CourseRole } from '../../common/auth/decorators';
+import { CourseRole, Perm } from '../../common/auth/decorators';
 import { IdPipe } from '../../common/ids';
 import { PageQuery } from '../../common/pagination';
 import { Ctx, type RequestCtx } from '../../common/request-context';
@@ -43,7 +43,7 @@ export class LearningController {
 export class CourseStudentsController {
   constructor(private readonly learning: LearningService) {}
 
-  @CourseRole('TEACHER') @Get(':courseId/enrollments')
+  @Perm('studio.students.view') @CourseRole('TEACHER') @Get(':courseId/enrollments')
   students(@Param('courseId', IdPipe) courseId: string, @Query() q: PageQuery) {
     return this.learning.courseStudents(courseId, q);
   }

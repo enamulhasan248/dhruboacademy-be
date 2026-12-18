@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Module, Param, Patch, Post } from '@ne
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsNotEmpty, IsNumber, IsString, MaxLength } from 'class-validator';
-import { Roles } from '../../common/auth/decorators';
+import { Perm, Roles } from '../../common/auth/decorators';
 import { Ctx, type RequestCtx } from '../../common/request-context';
 import { PayoutsModule } from '../payouts/payouts.module';
 import { OpsService } from './ops.service';
@@ -20,37 +20,37 @@ export class SettingDto {
 export class OpsController {
   constructor(private readonly ops: OpsService) {}
 
-  @Get('jobs')
+  @Perm('admin.jobs.view') @Get('jobs')
   jobs() {
     return this.ops.jobs();
   }
 
-  @HttpCode(200) @Post('jobs/:queue/:jobId/retry')
+  @Perm('admin.jobs.retry') @HttpCode(200) @Post('jobs/:queue/:jobId/retry')
   retry(@Param('queue') queue: string, @Param('jobId') jobId: string) {
     return this.ops.retry(queue, jobId);
   }
 
-  @Get('settings')
+  @Perm('admin.settings.view') @Get('settings')
   settings() {
     return this.ops.settings();
   }
 
-  @Patch('settings/:key')
+  @Perm('admin.settings.update') @Patch('settings/:key')
   setSetting(@Ctx() ctx: RequestCtx, @Param('key') key: string, @Body() dto: SettingDto) {
     return this.ops.setSetting(ctx, key, dto.value, dto.reason);
   }
 
-  @Get('monitoring/sharing')
+  @Perm('admin.monitoring.view') @Get('monitoring/sharing')
   sharing() {
     return this.ops.sharing();
   }
 
-  @Get('monitoring/sign-ins')
+  @Perm('admin.monitoring.view') @Get('monitoring/sign-ins')
   signIns() {
     return this.ops.signIns();
   }
 
-  @Get('monitoring/emails')
+  @Perm('admin.monitoring.view') @Get('monitoring/emails')
   emails() {
     return this.ops.emails();
   }

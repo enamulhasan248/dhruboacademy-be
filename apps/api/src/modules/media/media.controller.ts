@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query, Req, Res, 
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
-import { CourseRole, Public } from '../../common/auth/decorators';
+import { CourseRole, Perm, Public } from '../../common/auth/decorators';
 import { IdPipe } from '../../common/ids';
 import { Ctx, type RequestCtx } from '../../common/request-context';
 import { CreateUploadDto, MediaUrlQuery } from './media.dto';
@@ -35,22 +35,22 @@ export class MediaController {
     return this.users.setAvatar(ctx, id);
   }
 
-  @ApiBearerAuth() @CourseRole('TEACHER') @Post('media/uploads')
+  @Perm('studio.media.upload') @ApiBearerAuth() @CourseRole('TEACHER') @Post('media/uploads')
   createUpload(@Ctx() ctx: RequestCtx, @Body() dto: CreateUploadDto) {
     return this.media.createUpload(ctx, dto);
   }
 
-  @ApiBearerAuth() @CourseRole('TEACHER', 'id', 'media') @HttpCode(200) @Post('media/uploads/:id/complete')
+  @Perm('studio.media.upload') @ApiBearerAuth() @CourseRole('TEACHER', 'id', 'media') @HttpCode(200) @Post('media/uploads/:id/complete')
   complete(@Ctx() ctx: RequestCtx, @Param('id', IdPipe) id: string) {
     return this.media.complete(ctx, id);
   }
 
-  @ApiBearerAuth() @CourseRole('TEACHER') @Get('courses/:courseId/media')
+  @Perm('studio.media.view') @ApiBearerAuth() @CourseRole('TEACHER') @Get('courses/:courseId/media')
   list(@Param('courseId', IdPipe) courseId: string) {
     return this.media.list(courseId);
   }
 
-  @ApiBearerAuth() @CourseRole('TEACHER', 'id', 'media') @HttpCode(204) @Delete('media/:id')
+  @Perm('studio.media.delete') @ApiBearerAuth() @CourseRole('TEACHER', 'id', 'media') @HttpCode(204) @Delete('media/:id')
   async remove(@Ctx() ctx: RequestCtx, @Param('id', IdPipe) id: string) {
     await this.media.remove(ctx, id);
   }

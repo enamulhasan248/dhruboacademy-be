@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { CourseRole, Roles } from '../../common/auth/decorators';
+import { CourseRole, Perm, PermFrom, Roles } from '../../common/auth/decorators';
 import { IdPipe } from '../../common/ids';
 import { Ctx, type RequestCtx } from '../../common/request-context';
 import { AddTeacherDto, CouponDto, CreateCourseDto, DeleteCourseDto, ReasonOptionalDto, TeacherSearchQuery, UpdateCouponDto, UpdateCourseDto } from './courses.dto';
@@ -13,74 +13,74 @@ import { CoursesService } from './courses.service';
 export class StudioCoursesController {
   constructor(private readonly courses: CoursesService) {}
 
-  @Roles('TEACHER', 'PLATFORM_ADMIN') @Get('studio/courses')
+  @Perm('studio.courses.view') @Roles('TEACHER', 'PLATFORM_ADMIN') @Get('studio/courses')
   list(@Ctx() ctx: RequestCtx) {
     return this.courses.studioList(ctx);
   }
 
-  @Roles('TEACHER', 'PLATFORM_ADMIN') @Post('courses')
+  @Perm('studio.courses.create') @Roles('TEACHER', 'PLATFORM_ADMIN') @Post('courses')
   create(@Ctx() ctx: RequestCtx, @Body() dto: CreateCourseDto) {
     return this.courses.create(ctx, dto);
   }
 
-  @CourseRole('TEACHER') @Get('studio/courses/:courseId')
+  @Perm('studio.courses.view') @CourseRole('TEACHER') @Get('studio/courses/:courseId')
   detail(@Ctx() ctx: RequestCtx, @Param('courseId', IdPipe) id: string) {
     return this.courses.studioDetail(ctx, id);
   }
 
-  @CourseRole('TEACHER') @Patch('courses/:courseId')
+  @PermFrom((req) => (req.body?.price !== undefined ? ['studio.pricing.setPrice'] : ['studio.courses.update'])) @CourseRole('TEACHER') @Patch('courses/:courseId')
   update(@Ctx() ctx: RequestCtx, @Param('courseId', IdPipe) id: string, @Body() dto: UpdateCourseDto) {
     return this.courses.update(ctx, id, dto);
   }
 
-  @CourseRole('COURSE_ADMIN') @HttpCode(200) @Post('courses/:courseId/publish')
+  @Perm('studio.courses.publish') @CourseRole('COURSE_ADMIN') @HttpCode(200) @Post('courses/:courseId/publish')
   publish(@Ctx() ctx: RequestCtx, @Param('courseId', IdPipe) id: string) {
     return this.courses.setStatus(ctx, id, 'PUBLISHED');
   }
 
   /** CA-02; platform admins pass the course-role guard too (A-03). */
-  @CourseRole('COURSE_ADMIN') @HttpCode(200) @Post('courses/:courseId/unpublish')
+  @Perm('studio.courses.unpublish') @CourseRole('COURSE_ADMIN') @HttpCode(200) @Post('courses/:courseId/unpublish')
   unpublish(@Ctx() ctx: RequestCtx, @Param('courseId', IdPipe) id: string, @Body() dto: ReasonOptionalDto) {
     return this.courses.setStatus(ctx, id, 'UNPUBLISHED', dto.reason);
   }
 
-  @CourseRole('COURSE_ADMIN') @HttpCode(204) @Delete('courses/:courseId')
+  @Perm('studio.courses.delete') @CourseRole('COURSE_ADMIN') @HttpCode(204) @Delete('courses/:courseId')
   async remove(@Ctx() ctx: RequestCtx, @Param('courseId', IdPipe) id: string, @Body() dto: DeleteCourseDto) {
     await this.courses.softDelete(ctx, id, dto.reason);
   }
 
-  @CourseRole('TEACHER') @Get('courses/:courseId/teachers')
+  @Perm('studio.team.view') @CourseRole('TEACHER') @Get('courses/:courseId/teachers')
   teachers(@Param('courseId', IdPipe) id: string) {
     return this.courses.teachers(id);
   }
 
-  @CourseRole('COURSE_ADMIN') @Post('courses/:courseId/teachers')
+  @Perm('studio.team.add') @CourseRole('COURSE_ADMIN') @Post('courses/:courseId/teachers')
   addTeacher(@Ctx() ctx: RequestCtx, @Param('courseId', IdPipe) id: string, @Body() dto: AddTeacherDto) {
     return this.courses.addTeacher(ctx, id, dto.userId);
   }
 
-  @CourseRole('COURSE_ADMIN') @Delete('courses/:courseId/teachers/:userId')
+  @Perm('studio.team.remove') @CourseRole('COURSE_ADMIN') @Delete('courses/:courseId/teachers/:userId')
   removeTeacher(@Ctx() ctx: RequestCtx, @Param('courseId', IdPipe) id: string, @Param('userId', IdPipe) userId: string) {
     return this.courses.removeTeacher(ctx, id, userId);
   }
 
   /** Add-teacher search: course admins only, so the teacher list isn't public to every teacher. */
-  @Roles('TEACHER', 'PLATFORM_ADMIN') @Get('studio/teachers')
+  @Perm('studio.team.add') @Roles('TEACHER', 'PLATFORM_ADMIN') @Get('studio/teachers')
   async searchTeachers(@Ctx() ctx: RequestCtx, @Query() q: TeacherSearchQuery) {
     return this.courses.searchTeachers(ctx, q.q);
   }
 
-  @CourseRole('COURSE_ADMIN') @Get('courses/:courseId/coupons')
+  @Perm('studio.pricing.view') @CourseRole('COURSE_ADMIN') @Get('courses/:courseId/coupons')
   coupons(@Param('courseId', IdPipe) id: string) {
     return this.courses.coupons(id);
   }
 
-  @CourseRole('COURSE_ADMIN') @Post('courses/:courseId/coupons')
+  @Perm('studio.pricing.create') @CourseRole('COURSE_ADMIN') @Post('courses/:courseId/coupons')
   createCoupon(@Ctx() ctx: RequestCtx, @Param('courseId', IdPipe) id: string, @Body() dto: CouponDto) {
     return this.courses.createCoupon(ctx, id, dto);
   }
 
-  @CourseRole('COURSE_ADMIN', 'id', 'coupon') @Patch('coupons/:id')
+  @Perm('studio.pricing.update') @CourseRole('COURSE_ADMIN', 'id', 'coupon') @Patch('coupons/:id')
   updateCoupon(@Ctx() ctx: RequestCtx, @Param('id', IdPipe) id: string, @Body() dto: UpdateCouponDto) {
     return this.courses.updateCoupon(ctx, id, dto);
   }

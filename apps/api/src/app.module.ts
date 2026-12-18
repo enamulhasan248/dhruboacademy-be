@@ -3,6 +3,7 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { CourseRoleGuard } from './common/auth/course-role.guard';
 import { JwtAuthGuard } from './common/auth/jwt-auth.guard';
+import { PermissionGuard } from './common/auth/permission.guard';
 import { RolesGuard } from './common/auth/roles.guard';
 import { AllExceptionsFilter } from './common/exception.filter';
 import { RequestContextMiddleware } from './common/request-context.middleware';
@@ -30,14 +31,15 @@ import { PayoutsModule } from './modules/payouts/payouts.module';
 import { QuizzesModule } from './modules/quizzes/quizzes.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { UsersModule } from './modules/users/users.module';
+import { PermissionsModule } from './modules/permissions/permissions.module';
 import { PortsModule } from './ports/ports.module';
 
 type Imports = NonNullable<DynamicModule['imports']>;
 
 /** Domain modules shared by the API and the worker (added slice by slice). */
-export const DOMAIN_MODULES: Imports = [SettingsModule, NotificationsModule, UsersModule, AnalyticsModule, AuthModule, CoursesModule, QuizzesModule, ContentModule, MediaModule, LearningModule, PaymentsModule, CommerceModule, PayoutsModule, AuditModule, OpsModule, AdminModule, CommunityModule, SiteModule];
+export const DOMAIN_MODULES: Imports = [SettingsModule, NotificationsModule, PermissionsModule, UsersModule, AnalyticsModule, AuthModule, CoursesModule, QuizzesModule, ContentModule, MediaModule, LearningModule, PaymentsModule, CommerceModule, PayoutsModule, AuditModule, OpsModule, AdminModule, CommunityModule, SiteModule];
 
-/** HTTP process. Guards run in the pipeline order of Arch §4: throttle → JWT → roles → course role. */
+/** HTTP process. Guards run in the pipeline order of Arch §4: throttle → JWT → roles → course role → menu permission. */
 @Module({})
 export class AppModule implements NestModule {
   static forRoot(env: Env, extra: Imports = []): DynamicModule {
@@ -63,6 +65,7 @@ export class AppModule implements NestModule {
         { provide: APP_GUARD, useClass: JwtAuthGuard },
         { provide: APP_GUARD, useClass: RolesGuard },
         { provide: APP_GUARD, useClass: CourseRoleGuard },
+        { provide: APP_GUARD, useClass: PermissionGuard },
         { provide: APP_FILTER, useClass: AllExceptionsFilter },
       ],
     };

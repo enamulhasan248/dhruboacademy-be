@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsUUID, ValidateIf } from 'class-validator';
-import { Roles } from '../../common/auth/decorators';
+import { Perm, Roles } from '../../common/auth/decorators';
 import { IdPipe } from '../../common/ids';
 import { PageQuery } from '../../common/pagination';
 import { Ctx, type RequestCtx } from '../../common/request-context';
@@ -40,43 +40,43 @@ export class AdminMoneyController {
     private readonly courses: CoursesService,
   ) {}
 
-  @Get('orders')
+  @Perm('admin.orders.view') @Get('orders')
   orders(@Query() q: AdminOrderQuery) {
     return this.commerce.adminOrders(q);
   }
 
-  @Get('orders/:id')
+  @Perm('admin.orders.view') @Get('orders/:id')
   order(@Param('id', IdPipe) id: string) {
     return this.commerce.adminOrder(id);
   }
 
-  @Get('payments')
+  @Perm('admin.payments.view') @Get('payments')
   paymentsQueue(@Query() q: PaymentTabQuery) {
     return this.payments.adminPayments(q.tab, q.page, q.pageSize);
   }
 
-  @HttpCode(200) @Post('payments/:id/release')
+  @Perm('admin.payments.release') @HttpCode(200) @Post('payments/:id/release')
   release(@Ctx() ctx: RequestCtx, @Param('id', IdPipe) id: string, @Body() dto: NoteDto) {
     return this.payments.review(ctx, id, 'release', dto.note);
   }
 
-  @HttpCode(200) @Post('payments/:id/refuse')
+  @Perm('admin.payments.refuse') @HttpCode(200) @Post('payments/:id/refuse')
   refuse(@Ctx() ctx: RequestCtx, @Param('id', IdPipe) id: string, @Body() dto: NoteDto) {
     return this.payments.review(ctx, id, 'refuse', dto.note);
   }
 
-  @Get('coupons')
+  @Perm('admin.coupons.view') @Get('coupons')
   coupons(@Query() q: CouponListQuery) {
     return this.courses.allCoupons(q);
   }
 
-  @Post('coupons')
+  @Perm('admin.coupons.create') @Post('coupons')
   createCoupon(@Ctx() ctx: RequestCtx, @Body() dto: AdminCouponDto) {
     const { courseId, ...coupon } = dto;
     return this.courses.createAnyCoupon(ctx, courseId ?? null, coupon);
   }
 
-  @Patch('coupons/:id')
+  @Perm('admin.coupons.update') @Patch('coupons/:id')
   updateCoupon(@Ctx() ctx: RequestCtx, @Param('id', IdPipe) id: string, @Body() dto: UpdateCouponDto) {
     return this.courses.updateCoupon(ctx, id, dto);
   }
