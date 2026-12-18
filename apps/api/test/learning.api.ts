@@ -22,10 +22,10 @@ const outsider = () => bearer(p.token('STUDENT')!); // not enrolled
 
 describe('catalog (V-01, V-02, V-03, #12)', () => {
   it('lists published courses with teachers, price and content counts; filters and pages', async () => {
-    const r = await t.http().get(api(`/courses?teacherId=${p.users.COURSE_ADMIN.id}&price=paid&language=bn`));
+    const r = await t.http().get(api(`/courses?teacherId=${p.users.COURSE_ADMIN.id}&price=paid&language=en`));
     const item = r.body.items.find((x: { id: string }) => x.id === c.course.id);
     expect(item).toMatchObject({
-      slug: c.course.slug, price: '1000.00', currency: 'BDT', language: 'bn', status: 'PUBLISHED', studentCount: 1,
+      slug: c.course.slug, price: '1000.00', currency: 'BDT', language: 'en', status: 'PUBLISHED', studentCount: 1,
       counts: { chapters: 1, lessons: 3, videos: 1, pdfs: 1, images: 0, files: 0, quizzes: 1 },
       teachers: [{ id: p.users.COURSE_ADMIN.id, fullName: p.users.COURSE_ADMIN.fullName, headline: null }],
     });

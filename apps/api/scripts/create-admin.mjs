@@ -13,7 +13,7 @@ const { loadEnv } = require('../dist/config/env.js')
 const TEMP_PASSWORD_HOURS = 72 // same as users.service.ts
 
 const [email = '', fullName = '', preferredLocale = 'en'] = process.argv.slice(2).map((a) => a.trim())
-if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || !fullName || fullName.length > 120 || !['en', 'bn'].includes(preferredLocale)) {
+if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || !fullName || fullName.length > 120 || preferredLocale !== 'en') {
   console.error('Usage: node scripts/create-admin.mjs <email> "<Full Name>" [en|bn]')
   process.exit(2)
 }

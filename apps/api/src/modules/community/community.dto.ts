@@ -32,7 +32,7 @@ export class ContactDto {
   @Matches(BD_PHONE)
   phone?: string;
   @trim() @IsString() @IsNotEmpty() @MaxLength(5000) message: string;
-  @IsOptional() @IsIn(['en', 'bn']) locale?: 'en' | 'bn';
+  @IsOptional() @IsIn(['en']) locale?: 'en';
 }
 
 export class ContactListQuery extends PageQuery {

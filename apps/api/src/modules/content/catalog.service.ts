@@ -9,7 +9,7 @@ import { ENV, type Env } from '../../config/env';
 import { PrismaService } from '../../infra/prisma.service';
 import { RedisService } from '../../infra/redis';
 import { outlineKey } from '../courses/course-cache';
-import { money } from '../courses/courses.service';
+import { money, tagsOf } from '../courses/courses.service';
 import type { CourseQueryDto, TeacherQueryDto } from './catalog.dto';
 import { nest } from './content.service';
 
@@ -37,6 +37,9 @@ export class CatalogService {
 
   async list(q: CourseQueryDto, ctx?: RequestCtx, logSearch = false): Promise<Page<CourseSummary>> {
     const term = q.q?.trim();
+    // '#phys' searches hashtags only (prefix); a plain word also matches a hashtag exactly (W1-03).
+    const tagPrefix = term?.startsWith('#') ? term.slice(1).toLowerCase() : null;
+    const tagIds = tagPrefix !== null ? await this.idsWithTagPrefix(tagPrefix) : null;
     const where: Prisma.CourseWhereInput = {
       status: 'PUBLISHED',
       deletedAt: null,
@@ -44,7 +47,9 @@ export class CatalogService {
       ...(q.price === 'free' && { price: 0 }),
       ...(q.price === 'paid' && { price: { gt: 0 } }),
       ...(q.teacherId && { teachers: { some: { userId: q.teacherId, status: 'ACTIVE' } } }),
-      ...(term && { OR: [{ title: { contains: term } }, { subtitle: { contains: term } }] }),
+      ...(q.tag && { hashtags: { array_contains: [q.tag] } }),
+      ...(tagIds && { id: { in: tagIds } }),
+      ...(term && !tagIds && { OR: [{ title: { contains: term } }, { subtitle: { contains: term } }, { hashtags: { array_contains: [term.toLowerCase()] } }] }),
     };
     const orderBy: Prisma.CourseOrderByWithRelationInput[] = q.sort === 'price_asc' ? [{ price: 'asc' }, { publishedAt: 'desc' }] : [{ publishedAt: 'desc' }];
     const [rows, total] = await Promise.all([
@@ -53,6 +58,22 @@ export class CatalogService {
     ]);
     if (logSearch && term && ctx) await this.logSearch(ctx, term, total);
     return pageOf(await this.summaries(rows), total, q);
+  }
+
+  /** Hashtags on published courses, most used first (catalog chips, studio suggestions). */
+  async hashtags(limit = 20): Promise<{ tag: string; courses: number }[]> {
+    // shortcut: counts in memory over every published course; move to a tag table if the catalog grows past a few thousand.
+    const rows = await this.prisma.db.course.findMany({ where: { status: 'PUBLISHED', deletedAt: null, hashtags: { not: Prisma.AnyNull } }, select: { hashtags: true } });
+    const n = new Map<string, number>();
+    for (const r of rows) for (const t of tagsOf(r.hashtags)) n.set(t, (n.get(t) ?? 0) + 1);
+    return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, limit).map(([tag, courses]) => ({ tag, courses }));
+  }
+
+  private async idsWithTagPrefix(prefix: string) {
+    const like = `${prefix.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const rows = await this.prisma.db.$queryRaw<{ id: string }[]>`
+      SELECT id FROM courses WHERE status = 'PUBLISHED' AND deleted_at IS NULL AND JSON_SEARCH(hashtags, 'one', ${like}) IS NOT NULL`;
+    return rows.map((r) => r.id);
   }
 
   /** V-02. Old slugs resolve (body carries the canonical slug). Unpublished: owners and enrolled students only. */
@@ -134,6 +155,7 @@ export class CatalogService {
     return rows.map((c) => ({
       id: c.id, slug: c.slug, title: c.title, subtitle: c.subtitle, language: c.language, price: money(c.price)!, currency: 'BDT', status: c.status,
       thumbnailUrl: this.publicImageUrl(c.thumbnailMediaId),
+      hashtags: tagsOf(c.hashtags),
       teachers: c.teachers.map((t): TeacherSummary => ({ id: t.user.id, fullName: t.user.fullName, avatarUrl: this.publicImageUrl(t.user.avatarMediaId), headline: t.user.headline })),
       counts: counts.get(c.id) ?? emptyCounts(),
       studentCount: studentsBy.get(c.id) ?? 0,

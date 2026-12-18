@@ -16,7 +16,7 @@ interface Copy {
   footer: string;
 }
 
-const BRAND = 'Shikhi';
+const BRAND = 'Dhrubo Academy';
 const FOOTER = {
   en: `You received this email because of your ${BRAND} account. If this wasn't you, you can ignore it.`,
   bn: `আপনার ${BRAND} অ্যাকাউন্টের কারণে এই ইমেইলটি পাঠানো হয়েছে। এটি আপনি না হলে উপেক্ষা করুন।`,

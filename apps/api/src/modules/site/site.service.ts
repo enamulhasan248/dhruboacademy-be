@@ -38,7 +38,23 @@ export class SiteService implements OnModuleInit {
   async live(page: SitePageId) {
     const r = await this.prisma.db.sitePage.findUnique({ where: { page } });
     if (!r?.version) throw new AppError('NOT_FOUND'); // never published: the web shows its built-in text
-    return { page, version: r.version, content: r.content, publishedAt: r.publishedAt };
+    const live = { page, version: r.version, content: r.content, publishedAt: r.publishedAt };
+    return page === 'home' ? { ...live, courses: await this.carouselCourses(r.content, true) } : live;
+  }
+
+  /**
+   * Courses the carousel slides point at, by id: slug, title, thumbnail. `publishedOnly` (public page) leaves
+   * out the rest, so a slide whose course is unpublished or deleted simply does not show.
+   */
+  async carouselCourses(content: unknown, publishedOnly: boolean) {
+    const slides = (content as { slides?: { courseId?: string; link?: { courseId?: string } }[] } | null)?.slides ?? [];
+    const ids = [...new Set(slides.flatMap((s) => [s.courseId, s.link?.courseId]).filter((x): x is string => !!x))];
+    if (!ids.length) return {};
+    const rows = await this.prisma.db.course.findMany({
+      where: { id: { in: ids }, deletedAt: null, ...(publishedOnly && { status: 'PUBLISHED' as const }) },
+      select: { id: true, slug: true, title: true, status: true, thumbnailMediaId: true },
+    });
+    return Object.fromEntries(rows.map((c) => [c.id, { slug: c.slug, title: c.title, status: c.status, thumbnailUrl: c.thumbnailMediaId ? this.imageUrl(c.thumbnailMediaId) : null }]));
   }
 
   // ---- admin ----
@@ -59,7 +75,7 @@ export class SiteService implements OnModuleInit {
   }
 
   async saveDraft(ctx: RequestCtx, page: SitePageId, raw: unknown) {
-    const draft = this.check(page, raw, false);
+    const draft = await this.check(page, raw, false);
     const data = { draft, draftSavedAt: new Date(), draftById: ctx.userId };
     await withAudit(this.prisma.db, ctx, (tx) => tx.sitePage.upsert({ where: { page }, create: { page, ...data }, update: data }), { action: 'SITE_PAGE_DRAFT_SAVED' });
     return this.get(page);
@@ -73,7 +89,7 @@ export class SiteService implements OnModuleInit {
 
   /** Optimistic lock on the live version: a stale `baseVersion` (someone published meanwhile) is STALE_WRITE (409). */
   async publish(ctx: RequestCtx, page: SitePageId, d: { content: unknown; note?: string; baseVersion: number }) {
-    const content = this.check(page, d.content, true);
+    const content = await this.check(page, d.content, true);
     const note = d.note?.trim() || null;
     await withAudit(
       this.prisma.db,
@@ -113,8 +129,9 @@ export class SiteService implements OnModuleInit {
     return `${this.env.API_PUBLIC_URL}/api/v1/media/${mediaId}/public`;
   }
 
-  private check(page: SitePageId, raw: unknown, publish: boolean) {
-    const { content, errors } = checkContent(page, raw, { publish, imageOk: this.imageOk });
+  private async check(page: SitePageId, raw: unknown, publish: boolean) {
+    const known = page === 'home' ? new Set(Object.keys(await this.carouselCourses(raw, false))) : null;
+    const { content, errors } = checkContent(page, raw, { publish, imageOk: this.imageOk, courseOk: (id) => !!known?.has(id) });
     if (Object.keys(errors).length) throw new AppError('VALIDATION_FAILED', { fields: errors });
     return content as Prisma.InputJsonObject;
   }

@@ -34,6 +34,12 @@ export class CatalogController {
     return this.catalog.list(q, ctx, true);
   }
 
+  /** Popular hashtags on published courses (W1-02 chips, studio suggestions). */
+  @Get('hashtags')
+  hashtags() {
+    return this.catalog.hashtags();
+  }
+
   @Get('courses/:slug')
   detail(@Ctx() ctx: RequestCtx, @Param('slug') slug: string) {
     return this.catalog.detail(slug, ctx);

@@ -89,7 +89,7 @@ export class CommunityService {
     // Phone is stored in one form (+8801XXXXXXXXX) so the inbox can call or WhatsApp it directly.
     const phone = d.phone ? `+880${d.phone.replace(/^(\+?880|0)/, '')}` : null;
     await withSystem(this.prisma.db, 'contact-form', (tx) =>
-      tx.contactMessage.create({ data: { name: d.name, email: d.email ?? null, phone, message: d.message, locale: d.locale ?? ctx.locale ?? 'bn', userId: ctx.userId ?? null } }),
+      tx.contactMessage.create({ data: { name: d.name, email: d.email ?? null, phone, message: d.message, locale: 'en', userId: ctx.userId ?? null } }),
     );
   }
 

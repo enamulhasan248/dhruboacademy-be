@@ -77,7 +77,7 @@ describe('payment scenarios (X-01, X-02)', () => {
     expect(gatewayUrl).toContain(`/payments/stub/checkout?tran_id=${tranId}`);
     const r = await form('success', paid(tranId));
     expect(r.status).toBe(303);
-    expect(r.headers.location).toBe(`http://localhost:3000/bn/checkout/result?order=${o.id}`); // buyer's language (DB default bn)
+    expect(r.headers.location).toBe(`http://localhost:3000/en/checkout/result?order=${o.id}`); // buyer's language (English only)
     expect(await state(o.id)).toEqual({ order: 'PAID', payments: ['VALIDATED'], enrollment: 'ACTIVE', ledger: ['GATEWAY_FEE', 'PAYMENT_CAPTURED'] });
     await form('ipn', paid(tranId)).expect(200);
     await form('ipn', paid(tranId)).expect(200);

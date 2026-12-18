@@ -20,7 +20,7 @@ export default async function globalSetup() {
       encoding: 'utf8',
     });
     writeFileSync(join(tmp, '000_init_api.sql'), init);
-    execFileSync(process.execPath, ['tools/apply-sql.mjs', '.tmp/000_init_api.sql', 'prisma/sql/001_rules.sql', 'prisma/sql/002_audit_triggers.sql', 'prisma/sql/003_new_items.sql', 'prisma/sql/004_site_pages.sql'], {
+    execFileSync(process.execPath, ['tools/apply-sql.mjs', '.tmp/000_init_api.sql', 'prisma/sql/001_rules.sql', 'prisma/sql/002_audit_triggers.sql', 'prisma/sql/003_new_items.sql', 'prisma/sql/004_site_pages.sql', 'prisma/sql/005_client_updates.sql'], {
       cwd: dbDir,
       env: { ...process.env, TEST_DATABASE_URL: env.DATABASE_URL },
       stdio: 'inherit',

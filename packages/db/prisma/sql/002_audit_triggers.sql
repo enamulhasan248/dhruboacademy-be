@@ -301,6 +301,7 @@ BEGIN
                      'overview', NEW.overview,
                      'language', NEW.language,
                      'thumbnail_media_id', NEW.thumbnail_media_id,
+                     'hashtags', NEW.hashtags,
                      'price', NEW.price,
                      'currency', NEW.currency,
                      'status', NEW.status,
@@ -357,6 +358,11 @@ BEGIN
     SET v_cols = JSON_ARRAY_APPEND(v_cols, '$', 'thumbnail_media_id'),
         v_old = JSON_SET(v_old, '$.thumbnail_media_id', OLD.thumbnail_media_id),
         v_new = JSON_SET(v_new, '$.thumbnail_media_id', NEW.thumbnail_media_id);
+  END IF;
+  IF NOT (OLD.hashtags <=> NEW.hashtags) THEN
+    SET v_cols = JSON_ARRAY_APPEND(v_cols, '$', 'hashtags'),
+        v_old = JSON_SET(v_old, '$.hashtags', OLD.hashtags),
+        v_new = JSON_SET(v_new, '$.hashtags', NEW.hashtags);
   END IF;
   IF NOT (OLD.price <=> NEW.price) THEN
     SET v_cols = JSON_ARRAY_APPEND(v_cols, '$', 'price'),
@@ -439,6 +445,7 @@ BEGIN
                      'overview', OLD.overview,
                      'language', OLD.language,
                      'thumbnail_media_id', OLD.thumbnail_media_id,
+                     'hashtags', OLD.hashtags,
                      'price', OLD.price,
                      'currency', OLD.currency,
                      'status', OLD.status,

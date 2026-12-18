@@ -6,7 +6,7 @@ const trim = () => Transform(({ value }) => (typeof value === 'string' ? value.t
 
 export class UpdateMeDto {
   @IsOptional() @trim() @IsString() @IsNotEmpty() @MaxLength(150) fullName?: string;
-  @IsOptional() @IsIn(['en', 'bn']) preferredLocale?: 'en' | 'bn';
+  @IsOptional() @IsIn(['en']) preferredLocale?: 'en';
   @IsOptional() @IsString() @MaxLength(5000) bio?: string;
   /** Teacher one-liner (Brief Q2). */
   @IsOptional() @trim() @IsString() @MaxLength(160) headline?: string;
@@ -19,7 +19,7 @@ export class UpdateMeDto {
 export class CreateTeacherDto {
   @trim() @IsEmail() @MaxLength(254) email: string;
   @trim() @IsString() @IsNotEmpty() @MaxLength(150) fullName: string;
-  @IsIn(['en', 'bn']) preferredLocale: 'en' | 'bn';
+  @IsOptional() @IsIn(['en']) preferredLocale = 'en' as const;
   @IsOptional() @IsString() @MaxLength(5000) bio?: string;
   @IsOptional() @trim() @IsString() @MaxLength(160) headline?: string;
   @IsBoolean() sendWelcome: boolean;
