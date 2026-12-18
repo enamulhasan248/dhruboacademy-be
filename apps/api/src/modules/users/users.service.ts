@@ -7,6 +7,7 @@ import type { RequestCtx } from '../../common/request-context';
 import { ENV, type Env } from '../../config/env';
 import { PrismaService } from '../../infra/prisma.service';
 import { enqueue } from '../notifications/outbox';
+import { PermissionsService } from '../permissions/permissions.service';
 
 type Tx = Prisma.TransactionClient;
 type Role = 'STUDENT' | 'TEACHER' | 'PLATFORM_ADMIN';
@@ -21,6 +22,7 @@ export class UsersService {
   constructor(
     private readonly prisma: PrismaService,
     @Inject(ENV) private readonly env: Env,
+    private readonly perms: PermissionsService,
   ) {}
 
   /** Stable public avatar URL (D-043 redirect to a short signed URL). */
@@ -65,6 +67,8 @@ export class UsersService {
       bio: u.bio,
       headline: u.headline,
       courseRoles: u.teaching.map((t) => ({ courseId: t.courseId, role: t.course.courseAdminId === u.id ? 'COURSE_ADMIN' : 'TEACHER' })),
+      isSuperAdmin: u.isSuperAdmin,
+      permissions: this.perms.keysFor(u),
     };
   }
 
@@ -116,7 +120,8 @@ export class UsersService {
   }
 
   // ---- admin (A-01, A-02) ----
-  async createTeacher(ctx: RequestCtx, d: { email: string; fullName: string; preferredLocale: 'en' | 'bn'; bio?: string; headline?: string; sendWelcome: boolean }, passwordHash: string) {
+  /** W3-04 teachers, W3-35 admins: temporary password, and a copy of the role's permission template. */
+  async createStaff(ctx: RequestCtx, role: 'TEACHER' | 'PLATFORM_ADMIN', d: { email: string; fullName: string; bio?: string; headline?: string; sendWelcome: boolean }, passwordHash: string) {
     if (await this.emailTaken(d.email)) throw new AppError('EMAIL_TAKEN');
     const expiresAt = new Date(Date.now() + TEMP_PASSWORD_HOURS * 3600_000);
     const u = await withAudit(
@@ -124,18 +129,38 @@ export class UsersService {
       ctx,
       async (tx) => {
         const user = await tx.user.create({
-          data: { email: d.email.trim(), fullName: d.fullName, preferredLocale: d.preferredLocale, bio: d.bio, headline: d.headline || null, role: 'TEACHER', passwordHash, mustChangePassword: true, tempPasswordExpiresAt: expiresAt, createdById: ctx.userId },
+          data: {
+            email: d.email.trim(), fullName: d.fullName, preferredLocale: 'en', bio: d.bio, headline: d.headline || null, role, passwordHash, mustChangePassword: true, tempPasswordExpiresAt: expiresAt, createdById: ctx.userId,
+            ...(await this.perms.initial(tx, role === 'TEACHER' ? 'TEACHER' : 'ADMIN')),
+          },
         });
-        if (d.sendWelcome) await enqueue(tx, { eventType: 'TEACHER_CREATED', aggregateType: 'user', aggregateId: user.id, payload: { expiresInHours: TEMP_PASSWORD_HOURS } });
+        if (d.sendWelcome) await enqueue(tx, { eventType: role === 'TEACHER' ? 'TEACHER_CREATED' : 'ADMIN_CREATED', aggregateType: 'user', aggregateId: user.id, payload: { expiresInHours: TEMP_PASSWORD_HOURS } });
         return user;
       },
-      { action: 'TEACHER_CREATED' },
+      { action: role === 'TEACHER' ? 'TEACHER_CREATED' : 'ADMIN_CREATED' },
     );
     return this.adminView(u.id);
   }
 
+  /** W3-35: Super Admins first, then Admins. */
+  async admins() {
+    const rows = await this.prisma.db.user.findMany({ where: { role: 'PLATFORM_ADMIN' }, orderBy: [{ isSuperAdmin: 'desc' }, { fullName: 'asc' }] });
+    return rows.map((u) => ({ ...this.row(u), isSuperAdmin: u.isSuperAdmin, permissions: this.perms.keysFor(u).length }));
+  }
+
+  /**
+   * Hierarchy (Super Admin → Admin → teachers → students): nobody changes a Super Admin here, and only a
+   * Super Admin changes another Admin.
+   */
+  private async assertCanManage(ctx: RequestCtx, id: string) {
+    const target = await this.require(id);
+    if (target.role !== 'PLATFORM_ADMIN') return;
+    const me = await this.findById(ctx.userId!);
+    if (target.isSuperAdmin || !me?.isSuperAdmin) throw new AppError('PERMISSION_DENIED');
+  }
+
   async setStatus(ctx: RequestCtx, id: string, status: 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED', reason: string) {
-    await this.require(id);
+    await this.assertCanManage(ctx, id);
     const action = { ACTIVE: 'USER_REACTIVATED', SUSPENDED: 'USER_SUSPENDED', DEACTIVATED: 'USER_DEACTIVATED' }[status];
     // DB: LAST_PLATFORM_ADMIN, STATUS_REASON_REQUIRED; suspension revokes every session (trigger).
     await withAudit(this.prisma.db, ctx, (tx) => tx.user.update({ where: { id }, data: { status, statusReason: status === 'ACTIVE' ? null : reason } }), { action, reason });
@@ -160,7 +185,7 @@ export class UsersService {
 
   /** Admin reset: a new temporary password (shown once) or a reset email. */
   async adminReset(ctx: RequestCtx, id: string, mode: 'email' | 'temp', passwordHash?: string) {
-    await this.require(id);
+    await this.assertCanManage(ctx, id);
     await withAudit(
       this.prisma.db,
       ctx,
@@ -191,7 +216,7 @@ export class UsersService {
       this.prisma.db.authEvent.findMany({ where: { userId: id }, orderBy: { id: 'desc' }, take: 20, select: { eventType: true, success: true, failureReason: true, ip: true, createdAt: true } }),
       this.authUser(id).then((a) => a.courseRoles),
     ]);
-    return { ...this.row(u), bio: u.bio, headline: u.headline, avatarUrl: this.avatarUrl(u.avatarMediaId), statusReason: u.statusReason, mustChangePassword: u.mustChangePassword, tempPasswordExpiresAt: u.tempPasswordExpiresAt, lockedUntil: u.lockedUntil, courseRoles: roles, recentSignIns: signIns };
+    return { ...this.row(u), isSuperAdmin: u.isSuperAdmin, bio: u.bio, headline: u.headline, avatarUrl: this.avatarUrl(u.avatarMediaId), statusReason: u.statusReason, mustChangePassword: u.mustChangePassword, tempPasswordExpiresAt: u.tempPasswordExpiresAt, lockedUntil: u.lockedUntil, courseRoles: roles, recentSignIns: signIns };
   }
 
   private row(u: { id: string; email: string; fullName: string; role: Role; status: string; preferredLocale: string; emailVerifiedAt: Date | null; lastLoginAt: Date | null; createdAt: Date }) {

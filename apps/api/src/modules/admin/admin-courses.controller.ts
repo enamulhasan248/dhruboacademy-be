@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { Roles } from '../../common/auth/decorators';
+import { Perm, Roles } from '../../common/auth/decorators';
 import { IdPipe } from '../../common/ids';
 import { Ctx, type RequestCtx } from '../../common/request-context';
 import { PrismaService } from '../../infra/prisma.service';
@@ -22,23 +22,23 @@ export class AdminCoursesController {
     private readonly prisma: PrismaService,
   ) {}
 
-  @Get('courses')
+  @Perm('admin.courses.view') @Get('courses')
   list(@Query() q: AdminCourseQuery) {
     return this.courses.adminList(q);
   }
 
-  @Get('courses/:id')
+  @Perm('admin.courses.view') @Get('courses/:id')
   detail(@Param('id', IdPipe) id: string) {
     return this.courses.adminDetail(id);
   }
 
-  @Put('courses/:id/admin')
+  @Perm('admin.courses.changeAdmin') @Put('courses/:id/admin')
   reassign(@Ctx() ctx: RequestCtx, @Param('id', IdPipe) id: string, @Body() dto: ReassignAdminDto) {
     return this.courses.reassignAdmin(ctx, id, dto.userId, dto.reason);
   }
 
   /** W3-07: delete batches across courses (or one course). */
-  @Get('deleted')
+  @Perm('admin.deleted.view') @Get('deleted')
   async deleted(@Query() q: DeletedQuery) {
     const ids = q.courseId ? [q.courseId] : (await this.prisma.db.contentNode.findMany({ where: { deletedAt: { not: null } }, distinct: ['courseId'], select: { courseId: true } })).map((r) => r.courseId);
     const out = [];
@@ -46,28 +46,28 @@ export class AdminCoursesController {
     return out.sort((a, b) => +new Date(b.deletedAt!) - +new Date(a.deletedAt!));
   }
 
-  @HttpCode(200) @Post('nodes/:id/restore')
+  @Perm('admin.deleted.restore') @HttpCode(200) @Post('nodes/:id/restore')
   restore(@Ctx() ctx: RequestCtx, @Param('id', IdPipe) id: string, @Body() dto: AdminReasonDto) {
     return this.content.restore(ctx, id, dto.reason);
   }
 
   /** Brief Q13: turn down a restore request (restoring the batch closes it automatically). */
-  @HttpCode(200) @Post('restore-requests/:id/decline')
+  @Perm('admin.deleted.decline') @HttpCode(200) @Post('restore-requests/:id/decline')
   declineRestore(@Ctx() ctx: RequestCtx, @Param('id', IdPipe) id: string, @Body() dto: AdminReasonDto) {
     return this.content.declineRestore(ctx, id, dto.reason);
   }
 
-  @Get('enrollments')
+  @Perm('admin.enrollments.view') @Get('enrollments')
   enrollments(@Query() q: EnrollmentQuery) {
     return this.learning.adminList(q);
   }
 
-  @Post('enrollments')
+  @Perm('admin.enrollments.grant') @Post('enrollments')
   grant(@Ctx() ctx: RequestCtx, @Body() dto: GrantDto) {
     return this.learning.grant(ctx, dto.userId, dto.courseId, dto.reason);
   }
 
-  @HttpCode(200) @Post('enrollments/:id/revoke')
+  @Perm('admin.enrollments.revoke') @HttpCode(200) @Post('enrollments/:id/revoke')
   revoke(@Ctx() ctx: RequestCtx, @Param('id', IdPipe) id: string, @Body() dto: AdminReasonDto) {
     return this.learning.revoke(ctx, id, dto.reason);
   }

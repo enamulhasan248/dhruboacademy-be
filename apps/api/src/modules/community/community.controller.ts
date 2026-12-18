@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { Public, Roles } from '../../common/auth/decorators';
+import { Perm, Public, Roles } from '../../common/auth/decorators';
 import { IdPipe } from '../../common/ids';
 import { Ctx, type RequestCtx } from '../../common/request-context';
 import { AdminReasonDto } from '../admin/admin.dto';
@@ -43,27 +43,28 @@ export class CommunityController {
 export class AdminCommunityController {
   constructor(private readonly community: CommunityService) {}
 
+  @Perm('admin.reviews.view')
   @Get('reviews')
   reviews(@Query() q: AdminReviewQuery) {
     return this.community.adminList(q);
   }
 
-  @HttpCode(200) @Post('reviews/:id/hide')
+  @Perm('admin.reviews.hide') @HttpCode(200) @Post('reviews/:id/hide')
   hide(@Ctx() ctx: RequestCtx, @Param('id', IdPipe) id: string, @Body() dto: AdminReasonDto) {
     return this.community.setVisibility(ctx, id, true, dto.reason);
   }
 
-  @HttpCode(200) @Post('reviews/:id/show')
+  @Perm('admin.reviews.show') @HttpCode(200) @Post('reviews/:id/show')
   show(@Ctx() ctx: RequestCtx, @Param('id', IdPipe) id: string) {
     return this.community.setVisibility(ctx, id, false);
   }
 
-  @Get('contact-messages')
+  @Perm('admin.contact.view') @Get('contact-messages')
   messages(@Query() q: ContactListQuery) {
     return this.community.contactList(q);
   }
 
-  @HttpCode(200) @Post('contact-messages/:id/handle')
+  @Perm('admin.contact.handle') @HttpCode(200) @Post('contact-messages/:id/handle')
   handle(@Ctx() ctx: RequestCtx, @Param('id', IdPipe) id: string) {
     return this.community.handleContact(ctx, id);
   }

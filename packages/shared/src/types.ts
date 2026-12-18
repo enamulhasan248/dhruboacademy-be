@@ -1,3 +1,4 @@
+import type { PermissionKey } from './permissions'
 // API contract types shared by apps/api and apps/web (Agentic_AI_Docs/api-contract.md, db-summary.md).
 // Replace or extend with types generated from the OpenAPI spec once the API exists (D-013).
 // Money = DECIMAL string ("1500.00"), dates = UTC ISO strings, ids = UUIDv7 strings.
@@ -83,6 +84,10 @@ export interface AuthUser {
   /** Teacher one-liner on the teachers directory (Brief Q2). */
   headline: string | null
   courseRoles: { courseId: Id; role: CourseRole }[]
+  /** Top admin tier (W3-32…35). */
+  isSuperAdmin: boolean
+  /** Menu permissions (packages/shared permissions.ts); every key for the Super Admin, none for students. */
+  permissions: PermissionKey[]
 }
 
 export interface AuthTokens {

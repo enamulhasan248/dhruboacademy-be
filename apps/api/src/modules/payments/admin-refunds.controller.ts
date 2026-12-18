@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { Roles } from '../../common/auth/decorators';
+import { Perm, Roles } from '../../common/auth/decorators';
 import { IdPipe } from '../../common/ids';
 import { Idempotent } from '../../common/idempotency';
 import { Ctx, type RequestCtx } from '../../common/request-context';
@@ -15,22 +15,23 @@ import { PaymentsService } from './payments.service';
 export class AdminRefundsController {
   constructor(private readonly payments: PaymentsService) {}
 
+  @Perm('admin.refunds.view')
   @Get()
   list(@Query() q: RefundListQuery) {
     return this.payments.listRefunds(q);
   }
 
-  @Idempotent() @Post()
+  @Perm('admin.refunds.create') @Idempotent() @Post()
   create(@Ctx() ctx: RequestCtx, @Body() dto: CreateRefundDto) {
     return this.payments.requestRefund(ctx, dto);
   }
 
-  @Idempotent() @HttpCode(200) @Post(':id/complete')
+  @Perm('admin.refunds.complete') @Idempotent() @HttpCode(200) @Post(':id/complete')
   complete(@Ctx() ctx: RequestCtx, @Param('id', IdPipe) id: string, @Body() dto: CompleteRefundDto) {
     return this.payments.completeManual(ctx, id, dto.externalReference);
   }
 
-  @Idempotent() @HttpCode(200) @Post(':id/cancel')
+  @Perm('admin.refunds.cancel') @Idempotent() @HttpCode(200) @Post(':id/cancel')
   cancel(@Ctx() ctx: RequestCtx, @Param('id', IdPipe) id: string) {
     return this.payments.cancel(ctx, id);
   }

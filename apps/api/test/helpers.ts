@@ -2,6 +2,7 @@ import type { INestApplication, Type } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { withAudit, withSystem, type PrismaClient } from '@shikhi/db';
+import { ALL_PERMISSIONS } from '@shikhi/shared';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
@@ -50,6 +51,8 @@ export async function createUser(prisma: PrismaClient, role: AuthUser['role'] = 
         passwordHash: 'x',
         role,
         emailVerifiedAt: new Date(),
+        // Staff get every permission of their area, as the start-up backfill gives existing accounts.
+        ...(role !== 'STUDENT' && { permissions: ALL_PERMISSIONS[role === 'TEACHER' ? 'studio' : 'admin'], permissionsFrom: 1 }),
         ...extra,
       },
     }),

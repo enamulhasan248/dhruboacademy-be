@@ -20,6 +20,7 @@ export const OUTBOX_ROUTES: Record<string, QueueName> = {
   EMAIL_VERIFICATION_REQUESTED: 'email',
   PASSWORD_RESET_REQUESTED: 'email',
   TEACHER_CREATED: 'email',
+  ADMIN_CREATED: 'email',
   ORDER_PAID: 'email',
   REFUND_COMPLETED: 'email',
   PAYMENT_NEEDS_REVIEW: 'email',

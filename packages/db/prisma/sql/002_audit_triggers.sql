@@ -32,6 +32,10 @@ BEGIN
                      'phone_verified_at', NEW.phone_verified_at,
                      'verified_phone', NEW.verified_phone,
                      'role', NEW.role,
+                     'is_super_admin', NEW.is_super_admin,
+                     'permissions', NEW.permissions,
+                     'permissions_from', NEW.permissions_from,
+                     'permissions_changed_at', NEW.permissions_changed_at,
                      'status', NEW.status,
                      'status_reason', NEW.status_reason,
                      'preferred_locale', NEW.preferred_locale,
@@ -118,6 +122,26 @@ BEGIN
         v_old = JSON_SET(v_old, '$.role', OLD.role),
         v_new = JSON_SET(v_new, '$.role', NEW.role);
   END IF;
+  IF NOT (OLD.is_super_admin <=> NEW.is_super_admin) THEN
+    SET v_cols = JSON_ARRAY_APPEND(v_cols, '$', 'is_super_admin'),
+        v_old = JSON_SET(v_old, '$.is_super_admin', OLD.is_super_admin),
+        v_new = JSON_SET(v_new, '$.is_super_admin', NEW.is_super_admin);
+  END IF;
+  IF NOT (OLD.permissions <=> NEW.permissions) THEN
+    SET v_cols = JSON_ARRAY_APPEND(v_cols, '$', 'permissions'),
+        v_old = JSON_SET(v_old, '$.permissions', OLD.permissions),
+        v_new = JSON_SET(v_new, '$.permissions', NEW.permissions);
+  END IF;
+  IF NOT (OLD.permissions_from <=> NEW.permissions_from) THEN
+    SET v_cols = JSON_ARRAY_APPEND(v_cols, '$', 'permissions_from'),
+        v_old = JSON_SET(v_old, '$.permissions_from', OLD.permissions_from),
+        v_new = JSON_SET(v_new, '$.permissions_from', NEW.permissions_from);
+  END IF;
+  IF NOT (OLD.permissions_changed_at <=> NEW.permissions_changed_at) THEN
+    SET v_cols = JSON_ARRAY_APPEND(v_cols, '$', 'permissions_changed_at'),
+        v_old = JSON_SET(v_old, '$.permissions_changed_at', OLD.permissions_changed_at),
+        v_new = JSON_SET(v_new, '$.permissions_changed_at', NEW.permissions_changed_at);
+  END IF;
   IF NOT (OLD.status <=> NEW.status) THEN
     SET v_cols = JSON_ARRAY_APPEND(v_cols, '$', 'status'),
         v_old = JSON_SET(v_old, '$.status', OLD.status),
@@ -200,6 +224,10 @@ BEGIN
                      'phone_verified_at', OLD.phone_verified_at,
                      'verified_phone', OLD.verified_phone,
                      'role', OLD.role,
+                     'is_super_admin', OLD.is_super_admin,
+                     'permissions', OLD.permissions,
+                     'permissions_from', OLD.permissions_from,
+                     'permissions_changed_at', OLD.permissions_changed_at,
                      'status', OLD.status,
                      'status_reason', OLD.status_reason,
                      'preferred_locale', OLD.preferred_locale,
@@ -210,6 +238,77 @@ BEGIN
                      'signup_touch_id', OLD.signup_touch_id,
                      'created_by_id', OLD.created_by_id,
                      'created_at', OLD.created_at), NULL,
+          CASE WHEN @app_actor_id IS NOT NULL THEN 'USER' WHEN @app_source IS NOT NULL THEN 'SYSTEM' ELSE 'DB_DIRECT' END,
+          LEFT(@app_actor_id, 36), LEFT(@app_actor_role, 32), LEFT(@app_request_id, 64), LEFT(@app_ip, 45),
+          LEFT(@app_user_agent, 500), LEFT(@app_reason, 500), LEFT(@app_source, 64), USER(), CONNECTION_ID());
+END;
+
+-- ----- role_templates --------------------------------------------------------
+DROP TRIGGER IF EXISTS trg_audit_role_templates_ai;
+CREATE TRIGGER trg_audit_role_templates_ai AFTER INSERT ON role_templates FOR EACH ROW
+BEGIN
+  INSERT INTO audit_logs (occurred_at, table_name, row_id, operation, app_action, course_id, target_user_id,
+                          changed_columns, old_values, new_values, actor_type, actor_user_id, actor_role,
+                          request_id, ip, user_agent, reason, source, db_user, connection_id)
+  VALUES (UTC_TIMESTAMP(3), 'role_templates', NEW.role, 'INSERT', LEFT(@app_action, 64), NULL, NULL,
+          NULL, NULL, JSON_OBJECT('role', NEW.role,
+                     'version', NEW.version,
+                     'keys', NEW.keys,
+                     'updated_by_id', NEW.updated_by_id),
+          CASE WHEN @app_actor_id IS NOT NULL THEN 'USER' WHEN @app_source IS NOT NULL THEN 'SYSTEM' ELSE 'DB_DIRECT' END,
+          LEFT(@app_actor_id, 36), LEFT(@app_actor_role, 32), LEFT(@app_request_id, 64), LEFT(@app_ip, 45),
+          LEFT(@app_user_agent, 500), LEFT(@app_reason, 500), LEFT(@app_source, 64), USER(), CONNECTION_ID());
+END;
+
+DROP TRIGGER IF EXISTS trg_audit_role_templates_au;
+CREATE TRIGGER trg_audit_role_templates_au AFTER UPDATE ON role_templates FOR EACH ROW
+BEGIN
+  DECLARE v_old JSON DEFAULT JSON_OBJECT();
+  DECLARE v_new JSON DEFAULT JSON_OBJECT();
+  DECLARE v_cols JSON DEFAULT JSON_ARRAY();
+  IF NOT (OLD.role <=> NEW.role) THEN
+    SET v_cols = JSON_ARRAY_APPEND(v_cols, '$', 'role'),
+        v_old = JSON_SET(v_old, '$.role', OLD.role),
+        v_new = JSON_SET(v_new, '$.role', NEW.role);
+  END IF;
+  IF NOT (OLD.version <=> NEW.version) THEN
+    SET v_cols = JSON_ARRAY_APPEND(v_cols, '$', 'version'),
+        v_old = JSON_SET(v_old, '$.version', OLD.version),
+        v_new = JSON_SET(v_new, '$.version', NEW.version);
+  END IF;
+  IF NOT (OLD.keys <=> NEW.keys) THEN
+    SET v_cols = JSON_ARRAY_APPEND(v_cols, '$', 'keys'),
+        v_old = JSON_SET(v_old, '$.keys', OLD.keys),
+        v_new = JSON_SET(v_new, '$.keys', NEW.keys);
+  END IF;
+  IF NOT (OLD.updated_by_id <=> NEW.updated_by_id) THEN
+    SET v_cols = JSON_ARRAY_APPEND(v_cols, '$', 'updated_by_id'),
+        v_old = JSON_SET(v_old, '$.updated_by_id', OLD.updated_by_id),
+        v_new = JSON_SET(v_new, '$.updated_by_id', NEW.updated_by_id);
+  END IF;
+  IF JSON_LENGTH(v_cols) > 0 THEN
+    INSERT INTO audit_logs (occurred_at, table_name, row_id, operation, app_action, course_id, target_user_id,
+                            changed_columns, old_values, new_values, actor_type, actor_user_id, actor_role,
+                            request_id, ip, user_agent, reason, source, db_user, connection_id)
+    VALUES (UTC_TIMESTAMP(3), 'role_templates', NEW.role, 'UPDATE', LEFT(@app_action, 64), NULL, NULL,
+            v_cols, v_old, v_new,
+            CASE WHEN @app_actor_id IS NOT NULL THEN 'USER' WHEN @app_source IS NOT NULL THEN 'SYSTEM' ELSE 'DB_DIRECT' END,
+            LEFT(@app_actor_id, 36), LEFT(@app_actor_role, 32), LEFT(@app_request_id, 64), LEFT(@app_ip, 45),
+            LEFT(@app_user_agent, 500), LEFT(@app_reason, 500), LEFT(@app_source, 64), USER(), CONNECTION_ID());
+  END IF;
+END;
+
+DROP TRIGGER IF EXISTS trg_audit_role_templates_ad;
+CREATE TRIGGER trg_audit_role_templates_ad AFTER DELETE ON role_templates FOR EACH ROW
+BEGIN
+  INSERT INTO audit_logs (occurred_at, table_name, row_id, operation, app_action, course_id, target_user_id,
+                          changed_columns, old_values, new_values, actor_type, actor_user_id, actor_role,
+                          request_id, ip, user_agent, reason, source, db_user, connection_id)
+  VALUES (UTC_TIMESTAMP(3), 'role_templates', OLD.role, 'DELETE', LEFT(@app_action, 64), NULL, NULL,
+          NULL, JSON_OBJECT('role', OLD.role,
+                     'version', OLD.version,
+                     'keys', OLD.keys,
+                     'updated_by_id', OLD.updated_by_id), NULL,
           CASE WHEN @app_actor_id IS NOT NULL THEN 'USER' WHEN @app_source IS NOT NULL THEN 'SYSTEM' ELSE 'DB_DIRECT' END,
           LEFT(@app_actor_id, 36), LEFT(@app_actor_role, 32), LEFT(@app_request_id, 64), LEFT(@app_ip, 45),
           LEFT(@app_user_agent, 500), LEFT(@app_reason, 500), LEFT(@app_source, 64), USER(), CONNECTION_ID());
@@ -3424,4 +3523,4 @@ BEGIN
           LEFT(@app_user_agent, 500), LEFT(@app_reason, 500), LEFT(@app_source, 64), USER(), CONNECTION_ID());
 END;
 
--- 25 tables, 75 triggers
+-- 26 tables, 78 triggers

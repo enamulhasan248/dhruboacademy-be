@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { Roles } from '../../common/auth/decorators';
+import { Perm, Roles } from '../../common/auth/decorators';
 import { IdPipe } from '../../common/ids';
 import { Idempotent } from '../../common/idempotency';
 import { Ctx, type RequestCtx } from '../../common/request-context';
@@ -15,42 +15,42 @@ import { PayoutsService } from './payouts.service';
 export class AdminPayoutsController {
   constructor(private readonly payouts: PayoutsService) {}
 
-  @Get('revenue-shares')
+  @Perm('admin.shares.view') @Get('revenue-shares')
   shares(@Query() q: ShareQuery) {
     return this.payouts.shares(q.courseId);
   }
 
-  @Post('revenue-shares')
+  @Perm('admin.shares.create') @Post('revenue-shares')
   setShare(@Ctx() ctx: RequestCtx, @Body() dto: SetShareDto) {
     return this.payouts.setShare(ctx, dto);
   }
 
-  @Get('payouts')
+  @Perm('admin.payouts.view') @Get('payouts')
   balances() {
     return this.payouts.balances();
   }
 
-  @Get('payouts/teachers/:id')
+  @Perm('admin.payouts.view') @Get('payouts/teachers/:id')
   teacher(@Param('id', IdPipe) id: string) {
     return this.payouts.teacher(id);
   }
 
-  @Idempotent() @Post('payouts')
+  @Perm('admin.payouts.record') @Idempotent() @Post('payouts')
   record(@Ctx() ctx: RequestCtx, @Body() dto: PayoutDto) {
     return this.payouts.recordPayout(ctx, dto);
   }
 
-  @HttpCode(200) @Post('payouts/:id/cancel')
+  @Perm('admin.payouts.cancel') @HttpCode(200) @Post('payouts/:id/cancel')
   cancel(@Ctx() ctx: RequestCtx, @Param('id', IdPipe) id: string, @Body() dto: CancelPayoutDto) {
     return this.payouts.cancelPayout(ctx, id, dto.reason);
   }
 
-  @Post('earnings/adjustments')
+  @Perm('admin.payouts.adjust') @Post('earnings/adjustments')
   adjust(@Ctx() ctx: RequestCtx, @Body() dto: AdjustmentDto) {
     return this.payouts.adjust(ctx, dto);
   }
 
-  @Get('ledger')
+  @Perm('admin.ledger.view') @Get('ledger')
   ledger(@Query() q: LedgerQuery) {
     return this.payouts.ledger(q.page, q.pageSize);
   }
@@ -63,7 +63,7 @@ export class AdminPayoutsController {
 export class StudioEarningsController {
   constructor(private readonly payouts: PayoutsService) {}
 
-  @Roles('TEACHER', 'PLATFORM_ADMIN') @Get('earnings')
+  @Perm('studio.earnings.view') @Roles('TEACHER', 'PLATFORM_ADMIN') @Get('earnings')
   mine(@Ctx() ctx: RequestCtx) {
     return this.payouts.myEarnings(ctx);
   }

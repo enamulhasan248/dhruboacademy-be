@@ -37,6 +37,7 @@ ORDER_USER = "(SELECT user_id FROM orders WHERE id = {R}.order_id)"
 AUDITED: dict[str, dict] = {
     "users": dict(course="NULL", target="{R}.id", redact={"password_hash"},
                   ignore={"failed_login_count", "locked_until", "last_login_at"}),
+    "role_templates": dict(course="NULL", target="NULL", row_id="{R}.role"),
     "platform_settings": dict(course="NULL", target="NULL", row_id="{R}.setting_key"),
     "courses": dict(course="{R}.id", target="NULL"),
     "course_teachers": dict(course="{R}.course_id", target="{R}.user_id"),
