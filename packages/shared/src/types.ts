@@ -124,6 +124,8 @@ export interface CourseSummary {
   currency: 'BDT'
   status: CourseStatus
   thumbnailUrl: string | null
+  /** Lower-case, without '#'. */
+  hashtags: string[]
   teachers: TeacherSummary[]
   counts: CourseCounts
   studentCount: number
@@ -162,6 +164,8 @@ export interface CourseQuery {
   language?: Locale
   price?: 'free' | 'paid'
   teacherId?: Id
+  /** One hashtag, without '#'. */
+  tag?: string
   sort?: 'newest' | 'price_asc'
   page?: number
   pageSize?: number

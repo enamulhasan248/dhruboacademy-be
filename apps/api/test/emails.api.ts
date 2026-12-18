@@ -20,9 +20,9 @@ async function lastMailTo(to: string) {
   throw new Error(`no mail to ${to}`);
 }
 
-it('verification email (bn) carries a working single-use link; a repeat job sends nothing (X-07)', async () => {
+it('verification email (English; Bangla was removed) carries a working single-use link; a repeat job sends nothing (X-07)', async () => {
   const e = `mail-${randomUUID().slice(0, 8)}@test.bd`;
-  const reg = await t.http().post('/api/v1/auth/register').send({ email: e, password: 'correct horse battery', fullName: 'আয়েশা', preferredLocale: 'bn' });
+  const reg = await t.http().post('/api/v1/auth/register').send({ email: e, password: 'correct horse battery', fullName: 'আয়েশা' });
   const outbox = await t.prisma.outboxEvent.findFirstOrThrow({ where: { aggregateId: reg.body.user.id, eventType: 'USER_REGISTERED' } });
   const job = { outboxId: String(outbox.id), aggregateId: reg.body.user.id, payload: {} };
   const emails = t.app.get(AuthEmails);
@@ -30,13 +30,12 @@ it('verification email (bn) carries a working single-use link; a repeat job send
   expect(await emails.verifyEmail(job)).toBe('skipped');
 
   const mail = await lastMailTo(e);
-  expect(mail.Subject).toContain('যাচাই');
   const token = /verify\?token=([A-Za-z0-9_-]+)/.exec(mail.Text)![1];
-  expect(mail.Text).toContain('/bn/verify?token=');
+  expect(mail.Text).toContain('/en/verify?token=');
   await t.http().post('/api/v1/auth/verify-email').send({ token }).expect(200);
 
   const log = await t.prisma.notificationLog.findUniqueOrThrow({ where: { dedupeKey: `verify_email:${outbox.id}` } });
-  expect(log).toMatchObject({ status: 'SENT', template: 'verify_email', locale: 'bn', recipient: e });
+  expect(log).toMatchObject({ status: 'SENT', template: 'verify_email', locale: 'en', recipient: e });
   expect(JSON.stringify(log.payload)).not.toContain(token); // no secrets in the delivery log
 });
 

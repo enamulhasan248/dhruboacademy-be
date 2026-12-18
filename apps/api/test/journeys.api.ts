@@ -35,15 +35,15 @@ it('teacher → student → admin: build and publish, sign up from an ad, verify
   const admin = await createUser(t.prisma, 'PLATFORM_ADMIN');
   const A = bearer(t.tokenFor(admin));
   const tEmail = `teacher-${randomUUID().slice(0, 8)}@test.bd`;
-  const created = (await t.http().post(api('/admin/teachers')).set(A).send({ email: tEmail, fullName: 'তানভীর হাসান', preferredLocale: 'bn', sendWelcome: true })).body;
+  const created = (await t.http().post(api('/admin/teachers')).set(A).send({ email: tEmail, fullName: 'তানভীর হাসান', sendWelcome: true })).body;
   await deliver(created.user.id, 'TEACHER_CREATED');
-  expect((await mailTo(tEmail)).Subject).toContain('স্বাগতম');
+  expect((await mailTo(tEmail)).Subject).toContain('Welcome');
   const first = (await t.http().post(api('/auth/login')).send({ email: tEmail, password: created.tempPassword })).body;
   expect(first.user.mustChangePassword).toBe(true);
   const T = bearer((await t.http().post(api('/auth/change-password')).set(bearer(first.accessToken)).send({ currentPassword: created.tempPassword, newPassword: 'teacher secret 2026' })).body.accessToken);
 
   // ---- Teacher builds and publishes a course (T-02…T-08, CA-02, CA-03).
-  const course = (await t.http().post(api('/courses')).set(T).send({ title: `Journey ${randomUUID().slice(0, 6)}`, language: 'bn', overview: doc('কোর্স পরিচিতি') })).body;
+  const course = (await t.http().post(api('/courses')).set(T).send({ title: `Journey ${randomUUID().slice(0, 6)}`, language: 'en', overview: doc('কোর্স পরিচিতি') })).body;
   const ch = (await t.http().post(api('/nodes')).set(T).send({ courseId: course.id, parentId: null, nodeType: 'CHAPTER', title: 'অধ্যায় ১', sortKey: 'a0' })).body;
   const lesson = (await t.http().post(api('/nodes')).set(T).send({ courseId: course.id, parentId: ch.id, nodeType: 'LESSON', title: 'x', sortKey: 'a0' })).body;
   const quizNode = (await t.http().post(api('/nodes')).set(T).send({ courseId: course.id, parentId: ch.id, nodeType: 'QUIZ', title: 'যাচাই', sortKey: 'a1' })).body;
@@ -58,7 +58,7 @@ it('teacher → student → admin: build and publish, sign up from an ad, verify
   const anonId = randomUUID();
   await t.http().post(api('/analytics/touch')).send({ anonId, utmSource: 'facebook', utmCampaign: 'launch', landingPath: `/bn/courses/${course.slug}` }).expect(204);
   const sEmail = `student-${randomUUID().slice(0, 8)}@test.bd`;
-  const reg = await t.http().post(api('/auth/register')).send({ email: sEmail, password: 'student secret 2026', fullName: 'আয়েশা', preferredLocale: 'bn', anonId });
+  const reg = await t.http().post(api('/auth/register')).send({ email: sEmail, password: 'student secret 2026', fullName: 'আয়েশা', anonId });
   const S = bearer(reg.body.accessToken);
   expect((await t.http().post(api('/orders')).set(S).set(idem()).send({ courseId: course.id, expectedPrice: 1500 })).body.code).toBe('EMAIL_NOT_VERIFIED');
   await deliver(reg.body.user.id, 'USER_REGISTERED');
@@ -71,10 +71,10 @@ it('teacher → student → admin: build and publish, sign up from an ad, verify
   const page = (await t.http().get(new URL(pay.gatewayUrl).pathname + new URL(pay.gatewayUrl).search)).text;
   const fields = Object.fromEntries([...page.split('<form')[1].matchAll(/name="([^"]+)" value="([^"]*)"/g)].map((m) => [m[1], m[2]]));
   const back = await t.http().post(api('/payments/sslcommerz/success')).type('form').send(fields);
-  expect(back.headers.location).toBe(`http://localhost:3000/bn/checkout/result?order=${order.id}`);
+  expect(back.headers.location).toBe(`http://localhost:3000/en/checkout/result?order=${order.id}`);
   expect((await t.http().get(api(`/orders/${order.id}`)).set(S)).body).toMatchObject({ status: 'PAID', enrolled: true });
   await deliver(order.id, 'ORDER_PAID');
-  expect((await mailTo(sEmail)).Subject).toContain('রসিদ');
+  expect((await mailTo(sEmail)).Subject).toContain('receipt');
 
   // ---- Learns and takes the quiz (S-03…S-06).
   expect((await t.http().get(api(`/nodes/${lesson.id}`)).set(S)).body.revision.title).toBe('প্রথম পাঠ');
@@ -93,7 +93,7 @@ it('teacher → student → admin: build and publish, sign up from an ad, verify
   expect(refund).toMatchObject({ status: 'COMPLETED', orderStatus: 'REFUNDED', revokeAccess: true });
   expect((await t.http().get(api(`/nodes/${lesson.id}`)).set(S)).body.code).toBe('NOT_ENROLLED');
   await deliver(refund.id, 'REFUND_COMPLETED');
-  expect((await mailTo(sEmail)).Subject).toContain('রিফান্ড');
+  expect((await mailTo(sEmail)).Subject).toContain('refund');
 
   // ---- Attribution and history kept the whole story (X-06, X-08, #4).
   const u = await t.prisma.user.findUniqueOrThrow({ where: { id: reg.body.user.id }, include: { signupTouch: true } });

@@ -1,6 +1,5 @@
 import { ValidationError } from 'class-validator';
 import { loadEnv } from '../config/env';
-import { pickLocale } from './request-context.middleware';
 import { fieldErrors } from './validation';
 
 const err = (property: string, constraints: Record<string, string>, value: unknown, children: ValidationError[] = []) =>
@@ -18,16 +17,6 @@ describe('fieldErrors', () => {
         Object.assign(new ValidationError(), { property: 'options', children: [err('0', {}, {}, [err('label', { isDefined: 'x' }, undefined)])] }),
       ]),
     ).toEqual({ email: 'INVALID', password: 'TOO_SHORT', status: 'NOT_ALLOWED', title: 'REQUIRED', reason: 'REQUIRED', 'options.0.label': 'REQUIRED' });
-  });
-});
-
-describe('pickLocale', () => {
-  const req = (h: Record<string, string>, cookies: Record<string, string> = {}) => ({ get: (k: string) => h[k.toLowerCase()], cookies }) as never;
-  it('x-locale > cookie > Accept-Language > en', () => {
-    expect(pickLocale(req({ 'x-locale': 'bn', 'accept-language': 'en' }))).toBe('bn');
-    expect(pickLocale(req({}, { NEXT_LOCALE: 'bn' }))).toBe('bn');
-    expect(pickLocale(req({ 'accept-language': 'bn-BD,bn;q=0.9,en;q=0.8' }))).toBe('bn');
-    expect(pickLocale(req({ 'accept-language': 'en-US', 'x-locale': 'fr' }))).toBe('en');
   });
 });
 

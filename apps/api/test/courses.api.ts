@@ -37,7 +37,10 @@ describe('create + list (T-02)', () => {
     expect(r.body).toMatchObject({ slug, status: 'DRAFT', price: '0.00', currency: 'BDT', myRole: 'COURSE_ADMIN', courseAdminId: p.users.TEACHER.id, lockVersion: 0 });
     const again = await t.http().post(api('/courses')).set(as('TEACHER')).send({ title, language: 'en' });
     expect(again.body.slug).toMatch(new RegExp(`^${slug}-[0-9a-f]{6}$`));
-    const bangla = await t.http().post(api('/courses')).set(as('TEACHER')).send({ title: 'বাংলা ব্যাকরণ', language: 'bn' });
+    // Bangla is no longer a course language; a Bangla title still gets a slug.
+    expect((await t.http().post(api('/courses')).set(as('TEACHER')).send({ title: 'x', language: 'bn' })).status).toBe(422);
+    const bangla = await t.http().post(api('/courses')).set(as('TEACHER')).send({ title: 'বাংলা ব্যাকরণ' });
+    expect(bangla.body.language).toBe('en');
     expect(bangla.body.slug).toMatch(/^course(-[0-9a-f]{6})?$/);
     expect((await t.http().post(api('/courses')).set(as('STUDENT')).send({ title: 'x', language: 'en' })).status).toBe(404);
     expect((await t.http().post(api('/courses')).set(as('TEACHER')).send({ title: 'x', language: 'en', slug: again.body.slug })).body.code).toBe('SLUG_TAKEN');
@@ -82,7 +85,7 @@ describe('publish / unpublish / delete (CA-02)', () => {
   it('needs a published lesson; queues cache invalidation; unpublish; delete', async () => {
     const admin = await createUser(t.prisma, 'TEACHER');
     const tk = bearer(t.tokenFor(admin));
-    const c = (await t.http().post(api('/courses')).set(tk).send({ title: 'Publish me', language: 'bn' })).body;
+    const c = (await t.http().post(api('/courses')).set(tk).send({ title: 'Publish me', language: 'en' })).body;
     expect((await t.http().post(api(`/courses/${c.id}/publish`)).set(tk)).body.code).toBe('COURSE_HAS_NO_PUBLISHED_LESSONS');
     await publishableCourse(tk, c.id);
     const pub = await t.http().post(api(`/courses/${c.id}/publish`)).set(tk);
@@ -147,5 +150,35 @@ describe('cache invalidation job', () => {
     expect(await redis.client.exists(`outline:${p.course.id}`)).toBe(0);
     expect(seen).toEqual([{ secret: 'sh', body: JSON.stringify({ tags: [`course:${p.course.id}`, 'catalog'] }) }]);
     server.close();
+  });
+});
+
+describe('hashtags (W2-04, W2-06, W1-02)', () => {
+  it('any course teacher edits them; normalised, validated, shown, filtered and searched', async () => {
+    const tk = as('COURSE_ADMIN');
+    const c = (await t.http().post(api('/courses')).set(tk).send({ title: `Tagged ${Date.now()}`, hashtags: ['#Physics', 'hsc_2027', 'physics'] })).body;
+    expect(c.hashtags).toEqual(['physics', 'hsc_2027']);
+    const bad = (tags: unknown) => t.http().post(api('/courses')).set(tk).send({ title: 'x', hashtags: tags });
+    expect((await bad(['a'])).status).toBe(422); // too short
+    expect((await bad(['has space'])).status).toBe(422);
+    expect((await bad(['x'.repeat(31)])).status).toBe(422);
+    expect((await bad(Array.from({ length: 11 }, (_, i) => `tag${i}`))).status).toBe(422);
+
+    await t.http().post(api(`/courses/${c.id}/teachers`)).set(tk).send({ userId: p.users.COURSE_TEACHER.id }).expect(201);
+    const tag = `zz${Date.now().toString(36)}`;
+    const up = await t.http().patch(api(`/courses/${c.id}`)).set(as('COURSE_TEACHER')).send({ lockVersion: c.lockVersion, hashtags: ['physics', tag] });
+    expect(up.body.hashtags).toEqual(['physics', tag]);
+    expect(await t.prisma.auditLog.count({ where: { tableName: 'courses', rowId: c.id, changedColumns: { array_contains: ['hashtags'] } } })).toBe(1);
+
+    await publishableCourse(tk, c.id);
+    await t.http().post(api(`/courses/${c.id}/publish`)).set(tk).expect(200);
+    const ids = async (q: string) => ((await t.http().get(api(`/courses?${q}`))).body.items as { id: string }[]).map((x) => x.id);
+    expect(await ids(`tag=${tag}`)).toEqual([c.id]);
+    expect(await ids(`tag=%23${tag.toUpperCase()}`)).toEqual([c.id]);
+    expect(await ids(`q=${tag}`)).toEqual([c.id]); // plain word matches a hashtag exactly
+    expect(await ids(`q=%23${tag.slice(0, 4)}`)).toContain(c.id); // '#zz…' = hashtag prefix
+    expect(await ids(`q=%23${tag.slice(1)}`)).not.toContain(c.id);
+    expect((await t.http().get(api(`/courses/${c.slug}`))).body.hashtags).toEqual(['physics', tag]);
+    expect((await t.http().get(api('/hashtags'))).body).toEqual(expect.arrayContaining([{ tag, courses: 1 }]));
   });
 });

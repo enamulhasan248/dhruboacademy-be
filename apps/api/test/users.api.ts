@@ -45,7 +45,7 @@ describe('admin users (A-01, A-02)', () => {
 
   it('creates a teacher with a one-time temporary password (T-01)', async () => {
     const e = `teacher-${Date.now()}@test.bd`;
-    const r = await admin('post', '/teachers').send({ email: e, fullName: 'Tanvir Hasan', preferredLocale: 'bn', sendWelcome: true });
+    const r = await admin('post', '/teachers').send({ email: e, fullName: 'Tanvir Hasan', sendWelcome: true });
     expect(r.status).toBe(201);
     expect(r.body.user).toMatchObject({ email: e, role: 'TEACHER', mustChangePassword: true });
     expect(r.body.tempPassword).toHaveLength(14);

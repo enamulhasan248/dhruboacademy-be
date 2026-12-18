@@ -135,7 +135,7 @@ export const doc = (text: string) => ({ type: 'doc', content: [{ type: 'paragrap
 export async function publishedCourse(t: TestApp, admin: { id: string; role: AuthUser['role'] }, o: { price?: number; maxAttempts?: number } = {}) {
   const tk = { authorization: `Bearer ${t.tokenFor(admin)}` };
   const api = (p: string) => `/api/v1${p}`;
-  const course = (await t.http().post(api('/courses')).set(tk).send({ title: `Course ${randomUUID().slice(0, 6)}`, language: 'bn', overview: doc('overview') })).body;
+  const course = (await t.http().post(api('/courses')).set(tk).send({ title: `Course ${randomUUID().slice(0, 6)}`, language: 'en', overview: doc('overview') })).body;
   const mk = async (body: object) => (await t.http().post(api('/nodes')).set(tk).send({ courseId: course.id, ...body })).body;
   const media = (kind: 'PDF' | 'VIDEO' | 'IMAGE', mimeType: string) =>
     withSystem(t.prisma, 'test', (tx) =>

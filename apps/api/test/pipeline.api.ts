@@ -54,10 +54,10 @@ beforeAll(async () => {
 afterAll(() => t.close());
 
 describe('request context', () => {
-  it('echoes a safe x-request-id, else makes one; picks locale', async () => {
+  it('echoes a safe x-request-id, else makes one; locale is always English', async () => {
     const r1 = await t.http().get('/api/v1/test/public').set('x-request-id', 'req-12345678').set('accept-language', 'bn-BD,bn;q=0.9');
     expect(r1.headers['x-request-id']).toBe('req-12345678');
-    expect(r1.body).toMatchObject({ requestId: 'req-12345678', locale: 'bn', userId: null });
+    expect(r1.body).toMatchObject({ requestId: 'req-12345678', locale: 'en', userId: null });
     const r2 = await t.http().get('/api/v1/test/public').set('x-request-id', 'bad id with spaces');
     expect(r2.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
     expect(r2.body.locale).toBe('en');

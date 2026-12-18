@@ -8,7 +8,7 @@ export class RegisterDto {
   /** Policy (length, common list) is checked in the service → VALIDATION_FAILED { password: TOO_SHORT | TOO_COMMON }. */
   @IsString() @IsNotEmpty() @MaxLength(128) password: string;
   @trim() @IsString() @IsNotEmpty() @MaxLength(150) fullName: string;
-  @IsIn(['en', 'bn']) preferredLocale: 'en' | 'bn';
+  @IsOptional() @IsIn(['en']) preferredLocale = 'en' as const;
   /** First-party `anon_id` cookie (UUID) to link attribution touches (X-06). */
   @IsOptional() @IsUUID() anonId?: string;
 }

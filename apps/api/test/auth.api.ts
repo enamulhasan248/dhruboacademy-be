@@ -12,7 +12,7 @@ beforeEach(() => resetRateLimits(t));
 
 const PW = 'correct horse battery';
 const email = () => `user-${randomUUID().slice(0, 8)}@test.bd`;
-const register = (body: Record<string, unknown>) => t.http().post('/api/v1/auth/register').send({ password: PW, fullName: 'Ayesha Rahman', preferredLocale: 'bn', ...body });
+const register = (body: Record<string, unknown>) => t.http().post('/api/v1/auth/register').send({ password: PW, fullName: 'Ayesha Rahman', preferredLocale: 'en', ...body });
 const login = (e: string, password = PW) => t.http().post('/api/v1/auth/login').send({ email: e, password });
 const refresh = (cookie?: string, csrf = true) => {
   const r = t.http().post('/api/v1/auth/refresh');
@@ -27,7 +27,7 @@ describe('register (V-05)', () => {
     const e = email();
     const r = await register({ email: `  ${e.toUpperCase()} ` });
     expect(r.status).toBe(201);
-    expect(r.body.user).toMatchObject({ email: e.toUpperCase(), role: 'STUDENT', status: 'ACTIVE', preferredLocale: 'bn', emailVerifiedAt: null, courseRoles: [] });
+    expect(r.body.user).toMatchObject({ email: e.toUpperCase(), role: 'STUDENT', status: 'ACTIVE', preferredLocale: 'en', emailVerifiedAt: null, courseRoles: [] });
     expect(r.body.accessToken).toEqual(expect.any(String));
     const c = refreshCookie(r)!;
     expect(c.header).toMatch(/HttpOnly/);

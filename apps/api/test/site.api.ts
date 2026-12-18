@@ -1,4 +1,4 @@
-import { bearer, createTestApp, createUser, resetRateLimits, type TestApp } from './helpers';
+import { bearer, createTestApp, createUser, publishedCourse, resetRateLimits, type TestApp } from './helpers';
 
 // W3-28…30 Site pages: admin-editable /about and /contact (drafts, versioned publish, history, images),
 // plus the contact form taking email or phone.
@@ -34,8 +34,6 @@ it('draft → publish (versioned, optimistic lock) → public read → history; 
   expect(draft.draft).not.toHaveProperty('extra');
   expect((await t.http().get(api('/admin/site-pages')).set(A)).body.find((r: { page: string }) => r.page === 'contact').hasDraft).toBe(true);
 
-  // Publishing needs Bangla too.
-  expect((await t.http().post(api('/admin/site-pages/contact/publish')).set(A).send({ content: draft.draft, baseVersion: base })).body.details.fields).toEqual({ 'intro|bn': 'REQUIRED_BN' });
   const pub = (await t.http().post(api('/admin/site-pages/contact/publish')).set(A).send({ content: contact('Get in touch'), note: 'New phone', baseVersion: base })).body;
   expect(pub).toMatchObject({ version: base + 1, draft: null, publishedBy: { fullName: admin.fullName } });
   expect(pub.history[0]).toMatchObject({ version: base + 1, note: 'New phone', content: { title: { en: 'Get in touch' } } });
@@ -95,4 +93,27 @@ it('contact form takes an email or a Bangladeshi phone (stored as +8801…)', as
   expect((await t.http().post(api('/contact')).send({ name: 'X', phone: '12345', message: 'bad phone' })).status).toBe(422);
   const inbox = (await t.http().get(api('/admin/contact-messages?pageSize=100')).set(bearer(t.tokenFor(admin)))).body.items;
   expect(inbox.find((m: { name: string }) => m.name === 'Nadia')).toMatchObject({ phone: '+8801712345678', email: null });
+});
+
+it('home carousel (W3-31): course + promo slides, public read hides unpublished courses', async () => {
+  const admin = await createUser(t.prisma, 'PLATFORM_ADMIN');
+  const A = bearer(t.tokenFor(admin));
+  const { course } = await publishedCourse(t, admin);
+  const slide = { id: 's1', type: 'course', courseId: course.id, on: true, img: { light: '', dark: '' }, alt: '', link: { kind: 'course', courseId: course.id } };
+  const promo = { id: 'p1', type: 'promo', on: true, img: { light: '/art/hero-graph-dark.jpg', dark: '' }, alt: 'Offer', link: { kind: 'page', page: '/courses' } };
+  const base = (await t.http().get(api('/admin/site-pages')).set(A)).body.find((r: { page: string }) => r.page === 'home').version;
+  const unknown = { ...slide, courseId: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b', link: { kind: 'url', url: 'https://dhruboacademy.tech' } };
+  expect((await t.http().post(api('/admin/site-pages/home/publish')).set(A).send({ content: { interval: 5, slides: [unknown] }, baseVersion: base })).body.details.fields).toEqual({ 'slides.0.courseId': 'COURSE' });
+  const ok = await t.http().post(api('/admin/site-pages/home/publish')).set(A).send({ content: { interval: 5, slides: [slide, promo] }, note: 'Launch', baseVersion: base });
+  expect(ok.body.details).toBeUndefined();
+  expect(ok.status).toBe(200);
+
+  const live = (await t.http().get(api('/site-pages/home'))).body;
+  expect(live.content).toEqual({ interval: 5, slides: [slide, promo] });
+  expect(live.courses[course.id]).toMatchObject({ slug: course.slug, status: 'PUBLISHED' });
+
+  await t.http().post(api(`/courses/${course.id}/unpublish`)).set(A).send({}).expect(200);
+  expect((await t.http().get(api('/site-pages/home'))).body.courses).toEqual({});
+  // The editor still knows the course (shown as "not published — hidden").
+  expect((await t.http().get(api('/admin/site-pages/home')).set(A)).body.content.slides).toHaveLength(2);
 });

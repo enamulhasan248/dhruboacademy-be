@@ -1,17 +1,26 @@
+import { applyDecorators } from '@nestjs/common';
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsDate, IsIn, IsInt, IsNotEmpty, IsNumber, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsDate, IsIn, IsInt, IsNotEmpty, IsNumber, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
 
 const trim = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
 export const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const HASHTAG = /^[a-z0-9_]{2,30}$/;
+export const HASHTAG_MAX = 10;
+/** '#Physics' -> 'physics'; duplicates dropped. Rules are checked after (HASHTAG, HASHTAG_MAX). */
+const hashtags = () =>
+  Transform(({ value }) => (Array.isArray(value) ? [...new Set(value.map((v) => (typeof v === 'string' ? v.trim().replace(/^#/, '').toLowerCase() : v)))] : value));
+const Hashtags = () => applyDecorators(hashtags(), IsOptional(), IsArray(), ArrayMaxSize(HASHTAG_MAX), Matches(HASHTAG, { each: true }));
 
 export class CreateCourseDto {
   @trim() @IsString() @IsNotEmpty() @MaxLength(255) title: string;
-  @IsIn(['en', 'bn']) language: 'en' | 'bn';
+  /** Bangla was removed as a choice (2026-12-18); older Bangla courses keep theirs. */
+  @IsOptional() @IsIn(['en']) language = 'en' as const;
   /** Generated from the title when omitted. */
   @IsOptional() @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value)) @Matches(SLUG) @MaxLength(160) slug?: string;
   @IsOptional() @trim() @IsString() @MaxLength(500) subtitle?: string;
   /** Tiptap JSON document (never HTML). */
   @IsOptional() @IsObject() overview?: Record<string, unknown>;
+  @Hashtags() hashtags?: string[];
 }
 
 export class UpdateCourseDto {
@@ -20,9 +29,10 @@ export class UpdateCourseDto {
   @IsOptional() @trim() @IsString() @MaxLength(500) subtitle?: string;
   @IsOptional() @IsObject() overview?: Record<string, unknown>;
   @IsOptional() @IsUUID() thumbnailMediaId?: string;
+  @Hashtags() hashtags?: string[];
   /** Old slug keeps redirecting (DB). */
   @IsOptional() @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value)) @Matches(SLUG) @MaxLength(160) slug?: string;
-  @IsOptional() @IsIn(['en', 'bn']) language?: 'en' | 'bn';
+  @IsOptional() @IsIn(['en']) language?: 'en';
   /** Course admin only (CA-03). BDT; 0 = free; 1–9 refused (gateway minimum). */
   @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(500000) price?: number;
 }

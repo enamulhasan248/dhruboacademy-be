@@ -13,6 +13,9 @@ type CourseRow = Prisma.CourseGetPayload<object>;
 
 export const money = (d: Prisma.Decimal | null | undefined) => (d == null ? null : d.toFixed(2));
 
+/** The stored hashtags column (JSON array or NULL) as a list. */
+export const tagsOf = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+
 export function slugify(title: string) {
   const base = title.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
   return base || 'course'; // Bangla titles have no Latin letters
@@ -34,7 +37,7 @@ export class CoursesService {
 
   view(c: CourseRow, myRole: 'TEACHER' | 'COURSE_ADMIN' | 'PLATFORM_ADMIN' | null) {
     return {
-      id: c.id, slug: c.slug, title: c.title, subtitle: c.subtitle, overview: c.overview, language: c.language,
+      id: c.id, slug: c.slug, title: c.title, subtitle: c.subtitle, overview: c.overview, language: c.language, hashtags: tagsOf(c.hashtags),
       price: money(c.price), currency: c.currency, status: c.status, thumbnailMediaId: c.thumbnailMediaId,
       courseAdminId: c.courseAdminId, publishedAt: c.publishedAt, deletedAt: c.deletedAt, lockVersion: c.lockVersion,
       createdAt: c.createdAt, updatedAt: c.updatedAt, myRole,
@@ -61,7 +64,7 @@ export class CoursesService {
         const c = await withAudit(
           this.prisma.db,
           ctx,
-          (tx) => tx.course.create({ data: { slug, title: d.title, subtitle: d.subtitle, overview: d.overview as Prisma.InputJsonValue, language: d.language, price: 0, courseAdminId: ctx.userId!, createdById: ctx.userId! } }),
+          (tx) => tx.course.create({ data: { slug, title: d.title, subtitle: d.subtitle, overview: d.overview as Prisma.InputJsonValue, language: d.language, hashtags: d.hashtags, price: 0, courseAdminId: ctx.userId!, createdById: ctx.userId! } }),
           { action: 'COURSE_CREATED' },
         );
         return this.view(c, 'COURSE_ADMIN'); // creator = course admin (Spec decision #8; trigger adds them as teacher)
