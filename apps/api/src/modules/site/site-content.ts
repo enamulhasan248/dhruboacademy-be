@@ -2,14 +2,15 @@
 // schema, so only known slots of the right type and length are ever stored (trust boundary).
 // The web keeps the same limits in features/site/content.ts.
 
-export const SITE_PAGES = ['about', 'contact', 'home'] as const;
+/** 'home' = hero carousel (W3-31); 'homepage' = everything below it plus the footer (W3-36, home-page.ts). */
+export const SITE_PAGES = ['about', 'contact', 'home', 'homepage'] as const;
 export type SitePageId = (typeof SITE_PAGES)[number];
 export const isSitePage = (p: string): p is SitePageId => (SITE_PAGES as readonly string[]).includes(p);
 
 type TextSlot = [path: string, max: number, optional?: boolean];
 type SharedSlot = [path: string, kind: 'email' | 'phone' | 'url' | 'bool' | 'image', required?: boolean];
 
-type SlotPage = Exclude<SitePageId, 'home'>;
+type SlotPage = 'about' | 'contact';
 const TEXT: Record<SlotPage, TextSlot[]> = {
   about: [
     ['kicker', 40], ['title', 40], ['highlight', 24], ['p1', 320], ['p2', 200, true], ['image.alt', 140],
@@ -23,16 +24,16 @@ const SHARED: Record<SlotPage, SharedSlot[]> = {
   contact: [['email', 'email', true], ['phone', 'phone', true], ['whatsapp', 'bool'], ['mapUrl', 'url']],
 };
 
-const RE = {
+export const RE = {
   email: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/,
   phone: /^\+?880[\s-]?1\d{3}[\s-]?\d{6}$/,
   url: /^https:\/\/[^\s<>"]+\.[^\s<>"]+$/,
 };
-const MAX_URL = 500;
+export const MAX_URL = 500;
 
-export type SlotError = 'REQUIRED' | 'TOO_LONG' | 'EMAIL' | 'PHONE' | 'URL' | 'IMAGE' | 'COURSE' | 'TOO_MANY' | 'TOO_FEW' | 'INVALID';
+export type SlotError = 'REQUIRED' | 'TOO_LONG' | 'EMAIL' | 'PHONE' | 'URL' | 'IMAGE' | 'COURSE' | 'TOO_MANY' | 'TOO_FEW' | 'INVALID' | 'CONTRAST';
 
-const get = (o: unknown, path: string): unknown =>
+export const get = (o: unknown, path: string): unknown =>
   path.split('.').reduce<unknown>((a, k) => (a !== null && typeof a === 'object' ? (a as Record<string, unknown>)[k] : undefined), o);
 function set(o: Record<string, unknown>, path: string, value: unknown) {
   const keys = path.split('.');
@@ -43,13 +44,13 @@ function set(o: Record<string, unknown>, path: string, value: unknown) {
   });
   x[keys[keys.length - 1]] = value;
 }
-const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+export const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
 /**
  * Checks and rebuilds a page document. English text is required; Bangla was removed from the platform
  * (2026-12-18), so `bn` is kept only as stored. `imageOk` says whether an image URL is one we serve.
  */
-export function checkContent(page: SitePageId, raw: unknown, opts: { publish: boolean; imageOk: (url: string) => boolean; courseOk?: (id: string) => boolean }) {
+export function checkContent(page: Exclude<SitePageId, 'homepage'>, raw: unknown, opts: { publish: boolean; imageOk: (url: string) => boolean; courseOk?: (id: string) => boolean }) {
   if (page === 'home') return checkCarousel(raw, opts);
   const content: Record<string, unknown> = {};
   const errors: Record<string, SlotError> = {};

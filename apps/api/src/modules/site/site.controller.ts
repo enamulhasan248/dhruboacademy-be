@@ -12,13 +12,18 @@ import { MediaService } from '../media/media.service';
 import { SITE_IMAGE_MAX_BYTES, SiteDraftDto, SiteImageUploadDto, SitePublishDto } from './site.dto';
 import { SiteService } from './site.service';
 
-/** 'home' is the carousel (W3-31: view, publish); About and Contact are Site pages (view, update, publish). */
+/**
+ * 'home' is the carousel (W3-31: view, publish); 'homepage' the home page builder (W3-36); About and Contact are
+ * Site pages. The last two have view, update (drafts) and publish.
+ */
 const sitePerm =
   (action: 'view' | 'update' | 'publish') =>
   (req: Request): PermissionKey[] =>
-    req.params.page === 'home' ? [action === 'view' ? 'admin.carousel.view' : 'admin.carousel.publish'] : [`admin.sitePages.${action}`];
+    req.params.page === 'home'
+      ? [action === 'view' ? 'admin.carousel.view' : 'admin.carousel.publish']
+      : [req.params.page === 'homepage' ? `admin.homePage.${action}` : `admin.sitePages.${action}`];
 
-/** Live About / Contact content for the public pages (404 until first publish). */
+/** Live About / Contact / carousel / home page content for the public pages (404 until first publish). */
 @ApiTags('site')
 @Controller('site-pages')
 export class SiteController {
@@ -42,21 +47,21 @@ export class AdminSiteController {
     private readonly prisma: PrismaService,
   ) {}
 
-  @PermAny('admin.sitePages.view', 'admin.carousel.view')
+  @PermAny('admin.sitePages.view', 'admin.carousel.view', 'admin.homePage.view')
   @Get()
   list() {
     return this.site.list();
   }
 
   /** Image slot upload: the caller's own image, presigned (≤ 2 MB, JPG / PNG / WebP). */
-  @PermAny('admin.sitePages.update', 'admin.carousel.publish')
+  @PermAny('admin.sitePages.update', 'admin.carousel.publish', 'admin.homePage.update')
   @Post('images')
   imageUpload(@Ctx() ctx: RequestCtx, @Body() dto: SiteImageUploadDto) {
     return this.media.createUpload(ctx, { ...dto, courseId: null, kind: 'IMAGE' });
   }
 
   /** Checks the stored file, makes it public and returns the link to put in the content. */
-  @PermAny('admin.sitePages.update', 'admin.carousel.publish') @HttpCode(200) @Post('images/:id/complete')
+  @PermAny('admin.sitePages.update', 'admin.carousel.publish', 'admin.homePage.update') @HttpCode(200) @Post('images/:id/complete')
   async imageComplete(@Ctx() ctx: RequestCtx, @Param('id', IdPipe) id: string) {
     const a = await this.media.require(id);
     if (a.courseId || a.createdById !== ctx.userId || a.kind !== 'IMAGE') throw new AppError('NOT_FOUND');
