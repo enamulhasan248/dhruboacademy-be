@@ -27,5 +27,5 @@ if ! diff -q .tmp/002_check.sql <(tr -d '\r' < prisma/sql/002_audit_triggers.sql
   exit 1
 fi
 
-node tools/apply-sql.mjs .tmp/000_init.sql prisma/sql/001_rules.sql prisma/sql/002_audit_triggers.sql prisma/sql/003_new_items.sql prisma/sql/004_site_pages.sql prisma/sql/005_client_updates.sql prisma/sql/006_menu_permissions.sql
+node tools/apply-sql.mjs .tmp/000_init.sql prisma/sql/001_rules.sql prisma/sql/002_audit_triggers.sql prisma/sql/003_new_items.sql prisma/sql/004_site_pages.sql prisma/sql/005_client_updates.sql prisma/sql/006_menu_permissions.sql prisma/sql/007_home_page.sql
 node test/edge-cases.test.mjs

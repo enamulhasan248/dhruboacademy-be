@@ -7,6 +7,7 @@ import type { RequestCtx } from '../../common/request-context';
 import { PrismaService } from '../../infra/prisma.service';
 import { JobRegistry } from '../../jobs/job-registry';
 import { enqueue } from '../notifications/outbox';
+import { checkHomePage, homeCourseIds } from './home-page';
 import { checkContent, imageRule, isSitePage, SITE_PAGES, type SitePageId } from './site-content';
 
 const HISTORY = 20;
@@ -39,7 +40,19 @@ export class SiteService implements OnModuleInit {
     const r = await this.prisma.db.sitePage.findUnique({ where: { page } });
     if (!r?.version) throw new AppError('NOT_FOUND'); // never published: the web shows its built-in text
     const live = { page, version: r.version, content: r.content, publishedAt: r.publishedAt };
-    return page === 'home' ? { ...live, courses: await this.carouselCourses(r.content, true) } : live;
+    if (page === 'home') return { ...live, courses: await this.carouselCourses(r.content, true) };
+    return page === 'homepage' ? { ...live, reviews: await this.homeReviews(r.content) } : live;
+  }
+
+  /** Reviews hand-picked for the home page, by id; hidden ones and those of unpublished courses drop out. */
+  async homeReviews(content: unknown) {
+    const s = (content as { sections?: { type: string; mode?: string; ids?: string[] }[] } | null)?.sections?.find((x) => x.type === 'reviews');
+    if (s?.mode !== 'manual' || !s.ids?.length) return {};
+    const rows = await this.prisma.db.courseReview.findMany({
+      where: { id: { in: s.ids }, status: 'VISIBLE', course: { status: 'PUBLISHED', deletedAt: null } },
+      include: { user: { select: { fullName: true } }, course: { select: { id: true, slug: true, title: true } } },
+    });
+    return Object.fromEntries(rows.map((r) => [r.id, { id: r.id, rating: r.rating, body: r.body, author: { fullName: r.user.fullName }, course: r.course }]));
   }
 
   /**
@@ -130,8 +143,15 @@ export class SiteService implements OnModuleInit {
   }
 
   private async check(page: SitePageId, raw: unknown, publish: boolean) {
-    const known = page === 'home' ? new Set(Object.keys(await this.carouselCourses(raw, false))) : null;
-    const { content, errors } = checkContent(page, raw, { publish, imageOk: this.imageOk, courseOk: (id) => !!known?.has(id) });
+    let known: Set<string> | null = null;
+    if (page === 'home') known = new Set(Object.keys(await this.carouselCourses(raw, false)));
+    if (page === 'homepage') {
+      const ids = homeCourseIds(raw);
+      const rows = ids.length ? await this.prisma.db.course.findMany({ where: { id: { in: ids }, deletedAt: null }, select: { id: true } }) : [];
+      known = new Set(rows.map((c) => c.id));
+    }
+    const opts = { publish, imageOk: this.imageOk, courseOk: (id: string) => !!known?.has(id) };
+    const { content, errors } = page === 'homepage' ? checkHomePage(raw, opts) : checkContent(page, raw, opts);
     if (Object.keys(errors).length) throw new AppError('VALIDATION_FAILED', { fields: errors });
     return content as Prisma.InputJsonObject;
   }

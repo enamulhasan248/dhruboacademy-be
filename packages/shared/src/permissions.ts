@@ -26,6 +26,7 @@ export const PERMISSION_AREAS = {
     engagement: ['view'],
     sitePages: ['view', 'update', 'publish'],
     carousel: ['view', 'publish'],
+    homePage: ['view', 'update', 'publish'],
     settings: ['view', 'update'],
     audit: ['view'],
     jobs: ['view', 'retry'],

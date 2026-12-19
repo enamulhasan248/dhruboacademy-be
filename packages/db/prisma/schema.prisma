@@ -1685,7 +1685,7 @@ model ContactMessage {
 
 /// One row per editable page. version 0 = never published (only a draft exists).
 model SitePage {
-  /// 'about' | 'contact' | 'home' (CHECK in 004 / 005). 'home' = the home hero carousel (W3-31).
+  /// 'about' | 'contact' | 'home' | 'homepage' (CHECK in 004 / 005 / 007). 'home' = hero carousel (W3-31), 'homepage' = home page builder (W3-36).
   page          String    @id @db.VarChar(32)
   version       Int       @default(0) @db.UnsignedInt
   /// Live content (bilingual JSON, shape checked by the API). NULL while version = 0.
