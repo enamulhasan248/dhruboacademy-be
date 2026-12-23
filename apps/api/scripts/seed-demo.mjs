@@ -201,10 +201,15 @@ async function main() {
   }
   await new S3ObjectStorage(env).ensureBucket()
   const passwordHash = await hashPassword(PASSWORD)
+  // Staff start with their role's menu permissions (templates are written by the API on start).
+  const templates = Object.fromEntries((await prisma.roleTemplate.findMany()).map((t) => [t.role, t]))
+  if (!templates.ADMIN || !templates.TEACHER) throw new Error('No permission templates yet: start the API once, then seed again')
   const ids = {}
   for (const [key, u] of Object.entries(users)) {
+    const t = templates[u.role === 'PLATFORM_ADMIN' ? 'ADMIN' : u.role]
+    const access = t && { permissions: t.keys, permissionsFrom: t.version, permissionsChangedAt: new Date() }
     const row = await withSystem(prisma, 'seed-demo', (tx) =>
-      tx.user.create({ data: { ...u, passwordHash, emailVerifiedAt: new Date(), passwordChangedAt: new Date() } }),
+      tx.user.create({ data: { ...u, ...access, passwordHash, emailVerifiedAt: new Date(), passwordChangedAt: new Date() } }),
     )
     ids[key] = row.id
   }

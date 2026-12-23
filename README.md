@@ -26,11 +26,17 @@ including verification and password-reset links, lands in that environment's Mai
 
 ## Local development
 ```
-docker compose up -d                  # MySQL :3307, Redis :6380, SeaweedFS :8333, Mailpit :8025
+docker compose up -d --wait           # MySQL :3307, Redis :6380, SeaweedFS :8333, Mailpit :8025
 cp apps/api/.env.example apps/api/.env
-pnpm install && pnpm db:setup
-pnpm --filter @shikhi/api dev
+pnpm install
+pnpm build                            # generates the Prisma client and builds packages/*: needed after every clone
+pnpm db:setup
+pnpm --filter @shikhi/api dev         # API :4000
+pnpm --filter @shikhi/api dev:worker  # second terminal: emails, scheduled jobs, analytics
+pnpm --filter @shikhi/api seed:demo   # once, with the API running: demo users and courses
 ```
+Needs Node 22, pnpm 12 and Docker. Every demo account uses the password `shikhi-demo-2026` (e.g. `admin@shikhi.example`,
+`nusrat@shikhi.example`). After pulling changes to `packages/*` or migrations, run `pnpm build` and `pnpm db:setup` again.
 
 ## The server (Hostinger KVM 2, Ubuntu 24.04, 187.124.141.168) — shared with another site
 The VPS also runs another website (its own nginx sites, ufw, Postgres). Never edit its files. Dhrubo Academy only owns
