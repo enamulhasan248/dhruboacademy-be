@@ -105,6 +105,67 @@ describe('drafts + publish (T-04, T-06)', () => {
   });
 });
 
+describe('bulk publish', () => {
+  const publishMany = (nodeIds: string[]) => t.http().post(api(`/courses/${courseId}/nodes/publish`)).set(tk).send({ nodeIds });
+  const status = async (id: string) => (await t.prisma.contentNode.findUniqueOrThrow({ where: { id } })).status;
+  const lesson = async (parentId: string, title: string, sortKey: string, withDraft = true) => {
+    const l = (await node({ parentId, nodeType: 'LESSON', title, sortKey })).body;
+    if (withDraft) await draft(l.id, { title, contentKind: 'TEXT', body: doc(title) }).expect(200);
+    return l.id as string;
+  };
+
+  it('publishes everything it can: new, unpublished and edited items; reports the rest', async () => {
+    const ch = (await node({ parentId: null, nodeType: 'CHAPTER', title: 'Bulk', sortKey: key() })).body.id;
+    const sec = (await node({ parentId: ch, nodeType: 'SECTION', title: 'S', sortKey: 'a0' })).body.id;
+    const fresh = await lesson(sec, 'fresh', 'a0');
+    const empty = await lesson(sec, 'empty', 'a1', false);
+    const hidden = await lesson(sec, 'hidden', 'a2');
+    const edited = await lesson(sec, 'edited', 'a3');
+    const quiz = (await node({ parentId: ch, nodeType: 'QUIZ', title: 'No questions', sortKey: 'a1' })).body.id;
+    for (const id of [hidden, edited]) await t.http().post(api(`/nodes/${id}/publish`)).set(tk).expect(200);
+    await t.http().post(api(`/nodes/${hidden}/unpublish`)).set(tk).expect(200);
+    await draft(edited, { title: 'edited v2', contentKind: 'TEXT', body: doc('v2') }).expect(200);
+
+    const r = await publishMany([ch, sec, fresh, empty, hidden, edited, quiz]);
+    expect(r.status).toBe(200);
+    expect(r.body.published).toBe(5);
+    expect(r.body.skipped).toHaveLength(2);
+    expect(r.body.skipped).toEqual(expect.arrayContaining([{ id: empty, code: 'LESSON_NOT_PUBLISHABLE' }, { id: quiz, code: 'QUIZ_INVALID' }]));
+    for (const id of [ch, sec, fresh, hidden, edited]) expect(await status(id)).toBe('PUBLISHED');
+    expect((await t.http().get(api(`/nodes/${edited}/revisions`)).set(tk)).body).toMatchObject({ draft: null, live: { title: 'edited v2' } });
+    expect((await publishMany([ch, sec, fresh])).body).toEqual({ published: 0, skipped: [] }); // nothing pending
+  });
+
+  it('publishes the parents of what went live, and only those', async () => {
+    const ch1 = (await node({ parentId: null, nodeType: 'CHAPTER', title: 'P1', sortKey: key() })).body.id;
+    const sec = (await node({ parentId: ch1, nodeType: 'SECTION', title: 'S', sortKey: 'a0' })).body.id;
+    const live = await lesson(sec, 'already live', 'a0');
+    const sibling = await lesson(sec, 'sibling', 'a1');
+    await t.http().post(api(`/nodes/${live}/publish`)).set(tk).expect(200);
+    const ch2 = (await node({ parentId: null, nodeType: 'CHAPTER', title: 'P2', sortKey: key() })).body.id;
+    const empty = await lesson(ch2, 'empty', 'a0', false);
+
+    expect((await publishMany([live, empty])).body).toEqual({ published: 2, skipped: [{ id: empty, code: 'LESSON_NOT_PUBLISHABLE' }] });
+    expect([await status(ch1), await status(sec)]).toEqual(['PUBLISHED', 'PUBLISHED']);
+    expect([await status(sibling), await status(ch2)]).toEqual(['DRAFT', 'DRAFT']);
+  });
+
+  it('ignores deleted items and items of another course', async () => {
+    const ch = (await node({ parentId: null, nodeType: 'CHAPTER', title: 'Gone', sortKey: key() })).body.id;
+    await t.http().delete(api(`/nodes/${ch}`)).set(tk).expect(200);
+    const other = await personas(t);
+    const foreign = (await t.http().post(api('/nodes')).set(bearer(other.token('COURSE_TEACHER')!)).send({ courseId: other.course.id, parentId: null, nodeType: 'CHAPTER', title: 'Theirs', sortKey: 'a0' })).body.id;
+    expect((await publishMany([ch, foreign])).body).toEqual({ published: 0, skipped: [] });
+    expect(await status(foreign)).toBe('DRAFT');
+  });
+
+  it('role matrix; needs at least one id', async () => {
+    const ch = (await node({ parentId: null, nodeType: 'CHAPTER', title: 'R', sortKey: key() })).body.id;
+    await expectMatrix(t, p.token, 'post', api(`/courses/${courseId}/nodes/publish`), { anon: 401, STUDENT: 404, TEACHER: 404, COURSE_TEACHER: 200, COURSE_ADMIN: 200, PLATFORM_ADMIN: 200 }, { nodeIds: [ch] });
+    expect((await publishMany([])).body.code).toBe('VALIDATION_FAILED');
+  });
+});
+
 describe('soft delete (T-07)', () => {
   it('deletes the whole subtree as one batch; listed once; frozen afterwards', async () => {
     const ch = (await node({ parentId: null, nodeType: 'CHAPTER', title: 'Gone', sortKey: key() })).body;

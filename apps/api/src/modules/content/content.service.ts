@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { withAudit, type Prisma } from '@shikhi/db';
 import { CourseAccessService } from '../../common/auth/course-access.service';
-import { AppError } from '../../common/errors';
+import { AppError, toErrorResponse } from '../../common/errors';
 import type { RequestCtx } from '../../common/request-context';
 import { PrismaService } from '../../infra/prisma.service';
 import { CoursesService } from '../courses/courses.service';
@@ -159,6 +159,38 @@ export class ContentService {
     );
     await this.courses.dropOutline(n.courseId);
     return this.node(id);
+  }
+
+  /**
+   * Publishes every pending node among `nodeIds`, plus the parents students need to reach them.
+   * Deepest first, so a parent opens only once its content is live, and never for a child that failed.
+   * shortcut: one transaction and one COURSE_CHANGED per node; move to a job if courses reach thousands of nodes.
+   */
+  async publishMany(ctx: RequestCtx, courseId: string, nodeIds: string[]) {
+    const nodes = await this.prisma.db.contentNode.findMany({
+      where: { courseId, deletedAt: null },
+      select: { id: true, parentId: true, status: true, revisions: { where: { status: 'DRAFT' }, select: { id: true } } },
+      orderBy: { depth: 'desc' },
+    });
+    const wanted = new Set(nodeIds);
+    const skipped: { id: string; code: string }[] = [];
+    let published = 0;
+    for (const n of nodes) {
+      if (!wanted.has(n.id)) continue;
+      if (n.status !== 'PUBLISHED' || n.revisions.length) {
+        try {
+          await this.publish(ctx, n.id);
+          published++;
+        } catch (e) {
+          const { body, unexpected } = toErrorResponse(e);
+          if (unexpected) throw e;
+          skipped.push({ id: n.id, code: body.code });
+          continue;
+        }
+      }
+      if (n.parentId) wanted.add(n.parentId);
+    }
+    return { published, skipped };
   }
 
   async unpublish(ctx: RequestCtx, id: string) {

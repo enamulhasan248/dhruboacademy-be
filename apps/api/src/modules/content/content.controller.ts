@@ -3,7 +3,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CourseRole, Perm } from '../../common/auth/decorators';
 import { IdPipe } from '../../common/ids';
 import { Ctx, type RequestCtx } from '../../common/request-context';
-import { CreateNodeDto, DraftDto, RestoreRequestDto, UpdateNodeDto } from './content.dto';
+import { CreateNodeDto, DraftDto, PublishNodesDto, RestoreRequestDto, UpdateNodeDto } from './content.dto';
 import { ContentService } from './content.service';
 
 /** Course tree, drafts, publish, delete (api-contract.md Studio — content). */
@@ -47,6 +47,12 @@ export class ContentController {
   @Perm('studio.content.publish') @CourseRole('TEACHER', 'id', 'node') @HttpCode(200) @Post('nodes/:id/publish')
   publish(@Ctx() ctx: RequestCtx, @Param('id', IdPipe) id: string) {
     return this.content.publish(ctx, id);
+  }
+
+  /** Bulk publish: what can go live does, the rest comes back in `skipped`. */
+  @Perm('studio.content.publish') @CourseRole('TEACHER') @HttpCode(200) @Post('courses/:courseId/nodes/publish')
+  publishMany(@Ctx() ctx: RequestCtx, @Param('courseId', IdPipe) courseId: string, @Body() dto: PublishNodesDto) {
+    return this.content.publishMany(ctx, courseId, dto.nodeIds);
   }
 
   @Perm('studio.content.unpublish') @CourseRole('TEACHER', 'id', 'node') @HttpCode(200) @Post('nodes/:id/unpublish')
