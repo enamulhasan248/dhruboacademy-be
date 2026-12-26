@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayNotEmpty, IsArray, IsBoolean, IsIn, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { SORT_KEY } from '../../common/ids';
 
 const trim = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
@@ -23,6 +23,10 @@ export class UpdateNodeDto {
   @IsOptional() @Matches(SORT_KEY) sortKey?: string;
   /** T-08, lessons only. */
   @IsOptional() @IsBoolean() isFreePreview?: boolean;
+}
+
+export class PublishNodesDto {
+  @IsArray() @ArrayNotEmpty() @ArrayMaxSize(5000) @IsUUID(undefined, { each: true }) nodeIds: string[];
 }
 
 export class AttachmentDto {
