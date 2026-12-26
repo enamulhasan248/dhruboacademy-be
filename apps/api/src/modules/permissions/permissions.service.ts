@@ -17,6 +17,12 @@ const keysOf = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is 
 export const templateRoleOf = (u: { role: string; isSuperAdmin: boolean }): TemplateRole | null =>
   u.isSuperAdmin ? null : u.role === 'PLATFORM_ADMIN' ? 'ADMIN' : u.role === 'TEACHER' ? 'TEACHER' : null;
 
+/** The only studio routes the admin console uses; every other studio route is closed to admins (D-056). */
+const ADMIN_STUDIO_KEYS: Partial<Record<PermissionKey, PermissionKey>> = {
+  'studio.courses.unpublish': 'admin.courses.unpublish',
+  'studio.history.view': 'admin.courses.view',
+};
+
 /** Menu permissions (W3-32…35): who may use which menu and action; templates per role. */
 @Injectable()
 export class PermissionsService implements OnApplicationBootstrap {
@@ -52,22 +58,18 @@ export class PermissionsService implements OnApplicationBootstrap {
     return { role: u.role, isSuperAdmin: u.isSuperAdmin, keys: new Set(keysOf(u.permissions)) };
   }
 
-  /**
-   * Admins on studio routes (they may open any course) are governed by their admin course permissions:
-   * view → admin.courses.view, unpublish → admin.courses.unpublish, any other change → admin.courses.update.
-   */
-  allows(who: Access, key: PermissionKey) {
-    if (who.isSuperAdmin) return true;
+  /** Course content belongs to its teachers: no admin, the super admin included, gets a studio permission (D-056). */
+  allows(who: Access, key: PermissionKey): boolean {
     if (who.role === 'PLATFORM_ADMIN' && key.startsWith('studio.')) {
-      const action = key.split('.')[2];
-      return who.keys.has(action === 'view' ? 'admin.courses.view' : action === 'unpublish' ? 'admin.courses.unpublish' : 'admin.courses.update');
+      const adminKey = ADMIN_STUDIO_KEYS[key];
+      return !!adminKey && this.allows(who, adminKey);
     }
-    return who.keys.has(key);
+    return who.isSuperAdmin || who.keys.has(key);
   }
 
-  /** Everything the web needs to draw menus: all keys for the super admin. */
+  /** Everything the web needs to draw menus: all admin keys for the super admin. */
   keysFor(u: { role: string; isSuperAdmin: boolean; permissions: unknown }): PermissionKey[] {
-    if (u.isSuperAdmin) return [...ALL_PERMISSIONS.admin, ...ALL_PERMISSIONS.studio];
+    if (u.isSuperAdmin) return [...ALL_PERMISSIONS.admin];
     const role = templateRoleOf(u);
     return role ? normalizePermissions(role, keysOf(u.permissions)) : [];
   }

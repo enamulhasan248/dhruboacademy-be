@@ -74,7 +74,7 @@ describe('manual access (A-04) and course students (T-09)', () => {
     expect(students.summary.students).toBeGreaterThanOrEqual(1);
     expect(students.items[0]).toEqual(expect.objectContaining({ studentName: expect.any(String), progressPercent: expect.any(Number) }));
     expect(JSON.stringify(students)).not.toContain('@'); // names only, no emails (Brief Q20)
-    await expectMatrix(t, p.token, 'get', api(`/courses/${p.course.id}/enrollments`), { anon: 401, STUDENT: 404, TEACHER: 404, COURSE_TEACHER: 200, COURSE_ADMIN: 200, PLATFORM_ADMIN: 200 });
+    await expectMatrix(t, p.token, 'get', api(`/courses/${p.course.id}/enrollments`), { anon: 401, STUDENT: 404, TEACHER: 404, COURSE_TEACHER: 200, COURSE_ADMIN: 200, PLATFORM_ADMIN: 404 });
   });
 });
 

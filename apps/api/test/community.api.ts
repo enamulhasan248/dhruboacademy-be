@@ -10,7 +10,7 @@ const api = (p: string) => `/api/v1${p}`;
 it('reviews: enrolled students only, one per course (edit in place), rating on the course page, admin hides', async () => {
   const admin = await createUser(t.prisma, 'PLATFORM_ADMIN');
   const A = bearer(t.tokenFor(admin));
-  const { course } = await publishedCourse(t, admin);
+  const { course } = await publishedCourse(t, await createUser(t.prisma, 'TEACHER'));
   const s1 = await createUser(t.prisma, 'STUDENT');
   const s2 = await createUser(t.prisma, 'STUDENT');
   const outsider = await createUser(t.prisma, 'STUDENT');
