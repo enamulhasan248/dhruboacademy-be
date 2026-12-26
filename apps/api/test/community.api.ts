@@ -7,7 +7,7 @@ afterAll(() => t.close());
 beforeEach(() => resetRateLimits(t));
 const api = (p: string) => `/api/v1${p}`;
 
-it('reviews: enrolled students only, one per course (edit in place), rating on the course page, admin hides', async () => {
+it('reviews: enrolled students only, one per course and final, rating on the course page, admin hides', async () => {
   const admin = await createUser(t.prisma, 'PLATFORM_ADMIN');
   const A = bearer(t.tokenFor(admin));
   const { course } = await publishedCourse(t, admin);
@@ -19,8 +19,9 @@ it('reviews: enrolled students only, one per course (edit in place), rating on t
 
   expect((await t.http().put(api(`/me/reviews/${course.id}`)).set(bearer(t.tokenFor(outsider))).send({ rating: 5 })).body.code).toBe('NOT_ENROLLED');
   expect((await t.http().put(api(`/me/reviews/${course.id}`)).set(bearer(t.tokenFor(s1))).send({ rating: 6 })).status).toBe(422);
-  await t.http().put(api(`/me/reviews/${course.id}`)).set(bearer(t.tokenFor(s1))).send({ rating: 3, body: 'ok' }).expect(200);
-  const edited = (await t.http().put(api(`/me/reviews/${course.id}`)).set(bearer(t.tokenFor(s1))).send({ rating: 5, body: 'Great' })).body;
+  const review = (await t.http().put(api(`/me/reviews/${course.id}`)).set(bearer(t.tokenFor(s1))).send({ rating: 5, body: 'Great' }).expect(200)).body;
+  const again = await t.http().put(api(`/me/reviews/${course.id}`)).set(bearer(t.tokenFor(s1))).send({ rating: 3, body: 'changed' });
+  expect([again.status, again.body.code]).toEqual([409, 'DUPLICATE']);
   await t.http().put(api(`/me/reviews/${course.id}`)).set(bearer(t.tokenFor(s2))).send({ rating: 4 }).expect(200);
   expect((await t.http().get(api(`/me/reviews/${course.id}`)).set(bearer(t.tokenFor(s1)))).body).toMatchObject({ rating: 5, body: 'Great' });
 
@@ -30,10 +31,10 @@ it('reviews: enrolled students only, one per course (edit in place), rating on t
   expect(list.items[0].author).toEqual({ fullName: expect.any(String) });
   expect(list.items[0]).not.toHaveProperty('userId');
 
-  expect((await t.http().post(api(`/admin/reviews/${edited.id}/hide`)).set(A).send({})).status).toBe(422); // reason required
-  await t.http().post(api(`/admin/reviews/${edited.id}/hide`)).set(A).send({ reason: 'spam' }).expect(200);
+  expect((await t.http().post(api(`/admin/reviews/${review.id}/hide`)).set(A).send({})).status).toBe(422); // reason required
+  await t.http().post(api(`/admin/reviews/${review.id}/hide`)).set(A).send({ reason: 'spam' }).expect(200);
   expect((await t.http().get(api(`/courses/${course.slug}`))).body.rating).toEqual({ average: 4, count: 1 });
-  await t.http().post(api(`/admin/reviews/${edited.id}/show`)).set(A).expect(200);
+  await t.http().post(api(`/admin/reviews/${review.id}/show`)).set(A).expect(200);
   expect((await t.http().get(api(`/reviews?courseId=${course.id}&minRating=5`))).body.total).toBe(1);
 });
 

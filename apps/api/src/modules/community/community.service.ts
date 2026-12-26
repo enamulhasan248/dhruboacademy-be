@@ -37,8 +37,8 @@ export class CommunityService {
     return r ? this.view(r) : null;
   }
 
-  /** Write or edit my review. Only students with an ACTIVE enrollment (not teachers of the course). */
-  async upsert(ctx: RequestCtx, courseId: string, d: { rating: number; body?: string }) {
+  /** Write my review, once: a second one hits the unique (course, student) key → DUPLICATE. Only students with an ACTIVE enrollment (not teachers of the course). */
+  async create(ctx: RequestCtx, courseId: string, d: { rating: number; body?: string }) {
     const userId = ctx.userId!;
     const enrolled = await this.prisma.db.enrollment.count({ where: { userId, courseId, status: 'ACTIVE' } });
     if (!enrolled) throw new AppError('NOT_ENROLLED');
@@ -46,13 +46,7 @@ export class CommunityService {
     const r = await withAudit(
       this.prisma.db,
       ctx,
-      (tx) =>
-        tx.courseReview.upsert({
-          where: { courseId_userId: { courseId, userId } },
-          create: { courseId, userId, rating: d.rating, body },
-          update: { rating: d.rating, body, lockVersion: { increment: 1 } },
-          include: reviewInclude,
-        }),
+      (tx) => tx.courseReview.create({ data: { courseId, userId, rating: d.rating, body }, include: reviewInclude }),
       { action: 'REVIEW_SAVED' },
     );
     return this.view(r);

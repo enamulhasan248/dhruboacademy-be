@@ -26,7 +26,7 @@ export class CommunityController {
 
   @ApiBearerAuth() @Throttle({ default: { limit: 20, ttl: 60_000 } }) @Put('me/reviews/:courseId')
   save(@Ctx() ctx: RequestCtx, @Param('courseId', IdPipe) courseId: string, @Body() dto: ReviewDto) {
-    return this.community.upsert(ctx, courseId, dto);
+    return this.community.create(ctx, courseId, dto);
   }
 
   @Public() @Throttle({ default: { limit: 5, ttl: 60_000 } }) @HttpCode(204) @Post('contact')
