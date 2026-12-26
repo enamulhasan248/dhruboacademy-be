@@ -6,6 +6,7 @@ import type { RequestCtx } from '../../common/request-context';
 import { PrismaService } from '../../infra/prisma.service';
 import { AnalyticsService } from '../analytics/analytics.service';
 import { money } from '../courses/courses.service';
+import { MarketingService } from '../marketing/marketing.service';
 import { SettingsService } from '../settings/settings.service';
 
 type Dec = Prisma.Decimal;
@@ -25,6 +26,7 @@ export class CommerceService {
     private readonly prisma: PrismaService,
     private readonly settings: SettingsService,
     private readonly analytics: AnalyticsService,
+    private readonly marketing: MarketingService,
   ) {}
 
   private async purchasable(courseId: string) {
@@ -83,12 +85,14 @@ export class CommerceService {
         if (pending) await tx.order.update({ where: { id: pending.id }, data: { status: pendingExpired ? 'EXPIRED' : 'CANCELLED' } });
         // DB: EMAIL_NOT_VERIFIED, ALREADY_ENROLLED, OWN_COURSE, PRICE_MISMATCH, TOTAL_MISMATCH, COUPON_* (row-locked), gateway limits;
         // assigns ORD-YYYY-nnnnnn; a 0-BDT total is PAID at once (enrollment, receipt).
-        return tx.order.create({
+        const o = await tx.order.create({
           data: {
             userId, courseId: d.courseId, listPrice: d.expectedPrice, discountAmount: q.discountAmount, totalAmount: D(d.expectedPrice).sub(q.discountAmount),
             couponCode: q.couponCode, attributionTouchId: touchId, ip: ctx.ip, userAgent: ctx.userAgent?.slice(0, 500), courseTitle: q.course.title, expiresAt: new Date(),
           },
         });
+        await this.marketing.remember(ctx, o.id);
+        return o;
       },
       { action: 'ORDER_CREATED' },
     ).catch((e) => {

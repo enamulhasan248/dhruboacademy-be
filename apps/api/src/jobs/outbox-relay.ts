@@ -60,17 +60,18 @@ export class OutboxRelay implements OnApplicationBootstrap, OnApplicationShutdow
       const published: bigint[] = [];
       const unroutable: bigint[] = [];
       for (const r of rows) {
-        const queue = OUTBOX_ROUTES[r.eventType];
-        if (!queue) {
+        const queues = OUTBOX_ROUTES[r.eventType];
+        if (!queues) {
           unroutable.push(r.id);
           continue;
         }
         const payload = typeof r.payload === 'string' ? JSON.parse(r.payload) : r.payload;
-        await this.queues.get(queue).add(
-          r.eventType,
-          { outboxId: String(r.id), aggregateType: r.aggregateType, aggregateId: r.aggregateId, payload },
-          { ...QUEUE_DEFAULTS[queue], jobId: `outbox-${r.id}` },
-        );
+        for (const queue of queues)
+          await this.queues.get(queue).add(
+            r.eventType,
+            { outboxId: String(r.id), aggregateType: r.aggregateType, aggregateId: r.aggregateId, payload },
+            { ...QUEUE_DEFAULTS[queue], jobId: `outbox-${r.id}` },
+          );
         published.push(r.id);
       }
       const now = new Date();
