@@ -33,7 +33,7 @@ export class UpdateCourseDto {
   /** Old slug keeps redirecting (DB). */
   @IsOptional() @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value)) @Matches(SLUG) @MaxLength(160) slug?: string;
   @IsOptional() @IsIn(['en']) language?: 'en';
-  /** Course admin only (CA-03). BDT; 0 = free; 1–9 refused (gateway minimum). */
+  /** Course admin or platform admin (CA-03, D-057). BDT; 0 = free; 1–9 refused (gateway minimum). */
   @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(500000) price?: number;
 }
 

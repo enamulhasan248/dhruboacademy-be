@@ -1,6 +1,9 @@
 import { ModulesContainer } from '@nestjs/core';
 import { PATH_METADATA } from '@nestjs/common/constants';
+import { withSystem } from '@shikhi/db';
 import { ALL_PERMISSIONS, type PermissionKey } from '@shikhi/shared';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { COURSE_ROLE, PERM, ROLES, SUPER_ADMIN } from '../src/common/auth/decorators';
 import { AuthEmails } from '../src/modules/auth/auth-emails';
 import { PermissionsService } from '../src/modules/permissions/permissions.service';
@@ -80,6 +83,54 @@ it('admins in the studio follow their admin course permissions', async () => {
   const A = bearer(t.tokenFor(await createUser(t.prisma, 'PLATFORM_ADMIN', { permissions: without('admin', 'admin.courses.update') })));
   await t.http().get(api(`/studio/courses/${course.id}`)).set(A).expect(200);
   expect((await t.http().patch(api(`/courses/${course.id}`)).set(A).send({ lockVersion: 0, title: 'x' })).body.code).toBe('PERMISSION_DENIED');
+});
+
+it('admins and the super admin set any price; an admin without the permission cannot (D-057)', async () => {
+  const course = await createCourse(t.prisma, (await createUser(t.prisma, 'TEACHER')).id);
+  const patch = (user: Awaited<ReturnType<typeof createUser>>, body: object) => t.http().patch(api(`/courses/${course.id}`)).set(bearer(t.tokenFor(user))).send(body);
+  expect((await patch(await superAdmin(), { lockVersion: 0, price: 700 }).expect(200)).body.price).toBe('700.00');
+  const admin = await createUser(t.prisma, 'PLATFORM_ADMIN');
+  expect((await patch(admin, { lockVersion: 1, price: 800 }).expect(200)).body.price).toBe('800.00');
+  expect((await patch(admin, { lockVersion: 2, price: 5 })).body.code).toBe('PRICE_BELOW_GATEWAY_MIN');
+  expect((await patch(await createUser(t.prisma, 'PLATFORM_ADMIN', { permissions: without('admin', 'admin.courses.setPrice') }), { lockVersion: 2, price: 900 })).body.code).toBe('PERMISSION_DENIED');
+  // A course the admin created and handed over: they stay on it as a teacher and still set the price.
+  const own = await createCourse(t.prisma, admin.id);
+  const A = bearer(t.tokenFor(admin));
+  await t.http().put(api(`/admin/courses/${own.id}/admin`)).set(A).send({ userId: (await createUser(t.prisma, 'TEACHER')).id, reason: 'handover' }).expect(200);
+  await t.http().patch(api(`/courses/${own.id}`)).set(A).send({ lockVersion: 1, price: 600 }).expect(200);
+});
+
+it('a price does not carry other fields past the edit permission', async () => {
+  const teacher = await createUser(t.prisma, 'TEACHER', { permissions: without('studio', 'studio.courses.update') });
+  const course = await createCourse(t.prisma, teacher.id);
+  const patch = (body: object) => t.http().patch(api(`/courses/${course.id}`)).set(bearer(t.tokenFor(teacher))).send(body);
+  expect((await patch({ lockVersion: 0, price: 500, title: 'x' })).body.code).toBe('PERMISSION_DENIED');
+  await patch({ lockVersion: 0, price: 500 }).expect(200);
+});
+
+it('the pricing migration gives admins the price and takes pricing from teachers (D-057)', async () => {
+  const admin = await createUser(t.prisma, 'PLATFORM_ADMIN', { permissions: without('admin', 'admin.courses.setPrice') });
+  const noCourses = await createUser(t.prisma, 'PLATFORM_ADMIN', { permissions: ['admin.orders.view'] });
+  const teacher = await createUser(t.prisma, 'TEACHER');
+  const onlyPricing = await createUser(t.prisma, 'TEACHER', { permissions: ['studio.pricing.view', 'studio.pricing.setPrice'] });
+  const sql = readFileSync(join(__dirname, '../../../packages/db/prisma/sql/009_pricing_access.sql'), 'utf8').replace(/^--.*$/gm, '');
+  const run = () => t.prisma.$transaction(async (tx) => { for (const s of sql.split(/;\s*$/m)) if (s.trim()) await tx.$executeRawUnsafe(s); });
+  const keys = async (id: string) => [...((await t.prisma.user.findUniqueOrThrow({ where: { id } })).permissions as string[])].sort();
+  for (let i = 0; i < 2; i++) { // the second run changes nothing
+    await run();
+    expect(await keys(admin.id)).toEqual([...ALL_PERMISSIONS.admin].sort());
+    expect(await keys(noCourses.id)).toEqual(['admin.orders.view']);
+    expect(await keys(teacher.id)).toEqual(ALL_PERMISSIONS.studio.filter((k) => !k.startsWith('studio.pricing.')).sort());
+    expect(await keys(onlyPricing.id)).toEqual([]);
+  }
+});
+
+it('a new teacher template has everything except pricing and coupons (D-057)', async () => {
+  const old = await t.prisma.roleTemplate.findUniqueOrThrow({ where: { role: 'TEACHER' } });
+  await withSystem(t.prisma, 'test', (tx) => tx.roleTemplate.delete({ where: { role: 'TEACHER' } }));
+  await t.app.get(PermissionsService).onApplicationBootstrap();
+  expect((await t.app.get(PermissionsService).template('TEACHER')).keys).toEqual(ALL_PERMISSIONS.studio.filter((k) => !k.startsWith('studio.pricing.')));
+  await withSystem(t.prisma, 'test', (tx) => tx.roleTemplate.update({ where: { role: 'TEACHER' }, data: { version: old.version } }));
 });
 
 it('hierarchy: only the Super Admin manages Admins; nobody changes a Super Admin', async () => {

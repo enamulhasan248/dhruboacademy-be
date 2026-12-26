@@ -17,6 +17,12 @@ const keysOf = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is 
 export const templateRoleOf = (u: { role: string; isSuperAdmin: boolean }): TemplateRole | null =>
   u.isSuperAdmin ? null : u.role === 'PLATFORM_ADMIN' ? 'ADMIN' : u.role === 'TEACHER' ? 'TEACHER' : null;
 
+/** What each template starts with: everything, except that pricing and coupons are given to teachers one by one (D-057). */
+const STARTING_KEYS: Record<TemplateRole, PermissionKey[]> = {
+  ADMIN: ALL_PERMISSIONS.admin,
+  TEACHER: ALL_PERMISSIONS.studio.filter((k) => !k.startsWith('studio.pricing.')),
+};
+
 /** Menu permissions (W3-32…35): who may use which menu and action; templates per role. */
 @Injectable()
 export class PermissionsService implements OnApplicationBootstrap {
@@ -24,14 +30,14 @@ export class PermissionsService implements OnApplicationBootstrap {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * First start after the feature ships: each template starts with every permission and each existing admin
-   * and teacher gets a copy, so nobody loses access on deploy. Later starts only fill people still without
+   * First start after the feature ships: each template gets its STARTING_KEYS and each existing admin
+   * and teacher gets a copy. Later starts only fill people still without
    * a copy. Idempotent; safe when API and worker start together.
    */
   async onApplicationBootstrap() {
     await withSystem(this.prisma.db, 'permissions-bootstrap', async (tx) => {
       await tx.roleTemplate.createMany({
-        data: (['ADMIN', 'TEACHER'] as const).map((role) => ({ role, keys: ALL_PERMISSIONS[role === 'ADMIN' ? 'admin' : 'studio'] })),
+        data: (['ADMIN', 'TEACHER'] as const).map((role) => ({ role, keys: STARTING_KEYS[role] })),
         skipDuplicates: true,
       });
       for (const role of ['ADMIN', 'TEACHER'] as const) {
@@ -54,13 +60,13 @@ export class PermissionsService implements OnApplicationBootstrap {
 
   /**
    * Admins on studio routes (they may open any course) are governed by their admin course permissions:
-   * view → admin.courses.view, unpublish → admin.courses.unpublish, any other change → admin.courses.update.
+   * view → admin.courses.view, unpublish and setPrice → the same admin.courses action, any other change → admin.courses.update.
    */
   allows(who: Access, key: PermissionKey) {
     if (who.isSuperAdmin) return true;
     if (who.role === 'PLATFORM_ADMIN' && key.startsWith('studio.')) {
       const action = key.split('.')[2];
-      return who.keys.has(action === 'view' ? 'admin.courses.view' : action === 'unpublish' ? 'admin.courses.unpublish' : 'admin.courses.update');
+      return who.keys.has(action === 'view' ? 'admin.courses.view' : action === 'unpublish' ? 'admin.courses.unpublish' : action === 'setPrice' ? 'admin.courses.setPrice' : 'admin.courses.update');
     }
     return who.keys.has(key);
   }

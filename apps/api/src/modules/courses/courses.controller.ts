@@ -1,10 +1,19 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import type { PermissionKey } from '@shikhi/shared';
+import type { Request } from 'express';
 import { CourseRole, Perm, PermFrom, Roles } from '../../common/auth/decorators';
 import { IdPipe } from '../../common/ids';
 import { Ctx, type RequestCtx } from '../../common/request-context';
 import { AddTeacherDto, CouponDto, CreateCourseDto, DeleteCourseDto, ReasonOptionalDto, TeacherSearchQuery, UpdateCouponDto, UpdateCourseDto } from './courses.dto';
 import { CoursesService } from './courses.service';
+
+/** Price and the other fields are separate permissions; a request that changes both needs both. */
+const updateKeys = (req: Request): PermissionKey[] => {
+  const fields = Object.keys(req.body ?? {}).filter((k) => k !== 'lockVersion');
+  const others = fields.filter((k) => k !== 'price');
+  return [...(fields.includes('price') ? ['studio.pricing.setPrice' as const] : []), ...(others.length || !fields.length ? ['studio.courses.update' as const] : [])];
+};
 
 /** Studio side of courses (api-contract.md Studio — courses). Course-role misses answer 404. */
 @ApiTags('studio')
@@ -28,7 +37,7 @@ export class StudioCoursesController {
     return this.courses.studioDetail(ctx, id);
   }
 
-  @PermFrom((req) => (req.body?.price !== undefined ? ['studio.pricing.setPrice'] : ['studio.courses.update'])) @CourseRole('TEACHER') @Patch('courses/:courseId')
+  @PermFrom(updateKeys) @CourseRole('TEACHER') @Patch('courses/:courseId')
   update(@Ctx() ctx: RequestCtx, @Param('courseId', IdPipe) id: string, @Body() dto: UpdateCourseDto) {
     return this.courses.update(ctx, id, dto);
   }
