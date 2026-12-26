@@ -194,6 +194,13 @@ async function buy(token, course) {
   return order
 }
 
+async function stubGateway(sslcommerz) {
+  const key = 'payment_methods'
+  const row = await prisma.platformSetting.findUnique({ where: { key } })
+  const value = { ...row?.value, sslcommerz }
+  await withSystem(prisma, 'seed-demo', (tx) => tx.platformSetting.upsert({ where: { key }, create: { key, value }, update: { value } }))
+}
+
 async function main() {
   if (await prisma.user.findFirst({ where: { emailNormalized: users.admin.email } })) {
     console.log('Demo data already present (admin@shikhi.example exists). Nothing to do.')
@@ -230,8 +237,14 @@ async function main() {
   await call('POST', '/courses', { token: tokens.rafiq, body: { title: 'Web Design with HTML & CSS', language: 'en', subtitle: 'Draft — not published yet.' } })
 
   // Purchases through the payment flow, free enrollment, and some progress.
-  for (const [who, idx] of [['ayesha', 0], ['ayesha', 2], ['imran', 1], ['farhana', 0], ['farhana', 3], ['mahfuz', 2], ['ayesha', 4]])
-    await buy(tokens[who], courses[idx])
+  // The stub gateway is on only while the seed buys: anyone could "pay" with it (D-059).
+  await stubGateway(true)
+  try {
+    for (const [who, idx] of [['ayesha', 0], ['ayesha', 2], ['imran', 1], ['farhana', 0], ['farhana', 3], ['mahfuz', 2], ['ayesha', 4]])
+      await buy(tokens[who], courses[idx])
+  } finally {
+    await stubGateway(false)
+  }
   const outline = await call('GET', `/me/courses/${courses[0].id}/progress`, { token: tokens.ayesha })
   const lessons = []
   const walk = (ns) => ns.forEach((n) => (n.nodeType === 'LESSON' && lessons.push(n.id), walk(n.children ?? [])))

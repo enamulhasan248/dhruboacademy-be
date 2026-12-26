@@ -30,6 +30,8 @@ export async function createTestApp(o: { controllers?: Type[]; imports?: Type[] 
   const app = moduleRef.createNestApplication({ logger: ['error'], rawBody: true });
   configureApp(app, env);
   await app.init();
+  // The gateway is off until someone switches it on (D-059); most payment tests go through the stub.
+  await setPaymentMethods(app.get(PrismaService).db, { sslcommerz: true });
   const jwt = app.get(JwtService);
   return {
     app,
@@ -39,6 +41,10 @@ export async function createTestApp(o: { controllers?: Type[]; imports?: Type[] 
     close: () => app.close(),
   };
 }
+
+/** Writes the row behind the Payment methods page; whatever `value` leaves out is off. */
+export const setPaymentMethods = (prisma: PrismaClient, value: { sslcommerz?: boolean; bkash?: object }) =>
+  withSystem(prisma, 'test-fixture', (tx) => tx.platformSetting.upsert({ where: { key: 'payment_methods' }, create: { key: 'payment_methods', value }, update: { value } }));
 
 const tag = () => randomUUID().slice(0, 8);
 

@@ -24,6 +24,7 @@ export const OUTBOX_ROUTES: Record<string, QueueName> = {
   ORDER_PAID: 'email',
   REFUND_COMPLETED: 'email',
   PAYMENT_NEEDS_REVIEW: 'email',
+  PAYMENT_REJECTED: 'email',
   COURSE_PUBLISHED: 'maintenance',
   COURSE_CHANGED: 'maintenance',
   SITE_PAGE_PUBLISHED: 'maintenance',

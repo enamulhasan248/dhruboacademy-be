@@ -5,6 +5,7 @@ import { Roles } from '../../common/auth/decorators';
 import { IdPipe } from '../../common/ids';
 import { Idempotent } from '../../common/idempotency';
 import { Ctx, type RequestCtx } from '../../common/request-context';
+import { BkashPaymentDto } from '../payments/payment-methods.dto';
 import { PaymentsService } from '../payments/payments.service';
 import { CouponCheckDto, CreateOrderDto, OrderListQuery } from './commerce.dto';
 import { CommerceService } from './commerce.service';
@@ -34,6 +35,13 @@ export class CommerceController {
   @Idempotent() @HttpCode(200) @Post('orders/:id/pay')
   pay(@Ctx() ctx: RequestCtx, @Param('id', IdPipe) id: string) {
     return this.payments.pay(ctx, id);
+  }
+
+  /** Manual bKash (D-059): the number and transaction id of a transfer the student already made. */
+  @Idempotent() @HttpCode(200) @Post('orders/:id/bkash')
+  async bkash(@Ctx() ctx: RequestCtx, @Param('id', IdPipe) id: string, @Body() dto: BkashPaymentDto) {
+    await this.payments.submitBkash(ctx, id, dto);
+    return this.commerce.orderView(id, ctx.userId!);
   }
 
   /** Result page polls this (W1-20); the browser never reports the outcome itself (X-02). */
