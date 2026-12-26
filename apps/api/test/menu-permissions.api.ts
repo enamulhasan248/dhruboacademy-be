@@ -71,7 +71,7 @@ it('teachers need both the permission and the course role', async () => {
   const full = bearer(t.tokenFor(await createUser(t.prisma, 'TEACHER', { permissions: without('studio', 'studio.pricing.setPrice') })));
   const c2 = await createCourse(t.prisma, (await t.prisma.user.findFirstOrThrow({ where: { id: (await t.http().get(api('/me')).set(full)).body.id } })).id);
   expect((await t.http().patch(api(`/courses/${c2.id}`)).set(full).send({ lockVersion: 0, price: 500 })).body.code).toBe('PERMISSION_DENIED');
-  await t.http().patch(api(`/courses/${c2.id}`)).set(full).send({ lockVersion: 0, title: 'Renamed' }).expect(200);
+  await t.http().patch(api(`/courses/${c2.id}`)).set(full).send({ lockVersion: 0, title: `Renamed ${Date.now()}` }).expect(200);
 });
 
 it('admins in the studio follow their admin course permissions', async () => {

@@ -12,7 +12,7 @@ export class UpdateMeDto {
   @IsOptional() @trim() @IsString() @MaxLength(160) headline?: string;
   /** null removes the photo; set a photo with POST /me/avatar + complete. */
   @IsOptional() @IsIn([null]) avatarMediaId?: null;
-  /** Changing it clears verification and sends a new link (V-05). */
+  /** Staff only; students cannot change it. Changing it clears verification and sends a new link (V-05). */
   @IsOptional() @trim() @IsEmail() @MaxLength(254) email?: string;
 }
 

@@ -57,8 +57,18 @@ export class CoursesService {
     return c;
   }
 
+  /**
+   * No two live courses share a title (letter case ignored). Compared here because the DB collation also ignores some Bangla signs.
+   * shortcut: no DB constraint, so two requests at the same instant can both pass; add a unique column if that ever happens.
+   */
+  private async requireFreeTitle(title: string, exceptId?: string) {
+    const rows = await this.prisma.db.course.findMany({ where: { title, deletedAt: null, id: { not: exceptId } }, select: { title: true } });
+    if (rows.some((c) => c.title.toLowerCase() === title.toLowerCase())) throw new AppError('DUPLICATE', { fields: { title: 'TAKEN' } });
+  }
+
   // ---- T-02 ----
   async create(ctx: RequestCtx, d: CreateCourseDto) {
+    await this.requireFreeTitle(d.title);
     const base = d.slug ?? slugify(d.title);
     for (let attempt = 0; ; attempt++) {
       const slug = attempt === 0 ? base : `${base.slice(0, 150)}-${randomBytes(3).toString('hex')}`;
@@ -95,6 +105,8 @@ export class CoursesService {
     // CA-03: only the course admin sets the price; to others the field simply doesn't exist.
     if (d.price !== undefined && role === 'TEACHER') throw new AppError('VALIDATION_FAILED', { fields: { price: 'NOT_ALLOWED' } });
     const course = await this.require(courseId);
+    // Only a new title is checked: courses that already shared a name stay editable.
+    if (d.title && d.title !== course.title) await this.requireFreeTitle(d.title, courseId);
     if (d.thumbnailMediaId) await this.requireImage(courseId, d.thumbnailMediaId);
     const { lockVersion, overview, ...rest } = d;
     await withAudit(
