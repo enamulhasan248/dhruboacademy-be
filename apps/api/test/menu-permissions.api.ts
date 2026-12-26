@@ -160,6 +160,21 @@ it('the pricing migration gives admins the price and takes pricing from teachers
   }
 });
 
+it('the home page migration gives the builder to admins who publish About and Contact', async () => {
+  const home = ['view', 'update', 'publish'].map((a) => `admin.homePage.${a}` as PermissionKey);
+  const publisher = await createUser(t.prisma, 'PLATFORM_ADMIN', { permissions: without('admin', ...home) });
+  const some = await createUser(t.prisma, 'PLATFORM_ADMIN', { permissions: ['admin.sitePages.view', 'admin.sitePages.publish', 'admin.homePage.view'] });
+  const editor = await createUser(t.prisma, 'PLATFORM_ADMIN', { permissions: ['admin.sitePages.view', 'admin.sitePages.update'] });
+  const sql = readFileSync(join(__dirname, '../../../packages/db/prisma/sql/011_home_page_access.sql'), 'utf8').replace(/^--.*$/gm, '');
+  const keys = async (id: string) => [...((await t.prisma.user.findUniqueOrThrow({ where: { id } })).permissions as string[])].sort();
+  for (let i = 0; i < 2; i++) { // the second run changes nothing
+    await t.prisma.$transaction(async (tx) => { for (const s of sql.split(/;\s*$/m)) if (s.trim()) await tx.$executeRawUnsafe(s); });
+    expect(await keys(publisher.id)).toEqual([...ALL_PERMISSIONS.admin].sort());
+    expect(await keys(some.id)).toEqual(['admin.sitePages.view', 'admin.sitePages.publish', ...home].sort());
+    expect(await keys(editor.id)).toEqual(['admin.sitePages.update', 'admin.sitePages.view']);
+  }
+});
+
 it('a new teacher template has everything except pricing and coupons (D-057)', async () => {
   const old = await t.prisma.roleTemplate.findUniqueOrThrow({ where: { role: 'TEACHER' } });
   await withSystem(t.prisma, 'test', (tx) => tx.roleTemplate.delete({ where: { role: 'TEACHER' } }));
