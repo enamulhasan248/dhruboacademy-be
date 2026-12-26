@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } fr
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { PermissionKey } from '@shikhi/shared';
 import type { Request } from 'express';
-import { CourseRole, Perm, PermFrom, Roles } from '../../common/auth/decorators';
+import { CourseRole, Perm, PermAny, PermFrom, Roles } from '../../common/auth/decorators';
 import { IdPipe } from '../../common/ids';
 import { Ctx, type RequestCtx } from '../../common/request-context';
 import { AddTeacherDto, CouponDto, CreateCourseDto, DeleteCourseDto, ReasonOptionalDto, TeacherSearchQuery, UpdateCouponDto, UpdateCourseDto } from './courses.dto';
@@ -37,6 +37,7 @@ export class StudioCoursesController {
     return this.courses.studioDetail(ctx, id);
   }
 
+  /** Admins reach this for the price only (D-057). */
   @PermFrom(updateKeys) @CourseRole('TEACHER') @Patch('courses/:courseId')
   update(@Ctx() ctx: RequestCtx, @Param('courseId', IdPipe) id: string, @Body() dto: UpdateCourseDto) {
     return this.courses.update(ctx, id, dto);
@@ -73,8 +74,8 @@ export class StudioCoursesController {
     return this.courses.removeTeacher(ctx, id, userId);
   }
 
-  /** Add-teacher search: course admins only, so the teacher list isn't public to every teacher. */
-  @Perm('studio.team.add') @Roles('TEACHER', 'PLATFORM_ADMIN') @Get('studio/teachers')
+  /** Add-teacher and change-course-admin search: course admins and platform admins only, so the teacher list isn't public to every teacher. */
+  @PermAny('studio.team.add', 'admin.courses.changeAdmin') @Roles('TEACHER', 'PLATFORM_ADMIN') @Get('studio/teachers')
   async searchTeachers(@Ctx() ctx: RequestCtx, @Query() q: TeacherSearchQuery) {
     return this.courses.searchTeachers(ctx, q.q);
   }

@@ -59,9 +59,9 @@ describe('tree (T-03)', () => {
   it('role × route matrix on content routes', async () => {
     const ch = (await node({ parentId: null, nodeType: 'CHAPTER', title: 'M', sortKey: key() })).body;
     const hidden = { anon: 401, STUDENT: 404, TEACHER: 404 };
-    await expectMatrix(t, p.token, 'get', api(`/courses/${courseId}/nodes`), { ...hidden, COURSE_TEACHER: 200, COURSE_ADMIN: 200, PLATFORM_ADMIN: 200 });
-    await expectMatrix(t, p.token, 'post', api(`/nodes/${ch.id}/unpublish`), { ...hidden, COURSE_TEACHER: 200, COURSE_ADMIN: 200, PLATFORM_ADMIN: 200 });
-    await expectMatrix(t, p.token, 'post', api('/nodes'), { ...hidden, COURSE_TEACHER: 422, COURSE_ADMIN: 422, PLATFORM_ADMIN: 422 }, { courseId, nodeType: 'SECTION', title: 'x', sortKey: 'a0' });
+    await expectMatrix(t, p.token, 'get', api(`/courses/${courseId}/nodes`), { ...hidden, COURSE_TEACHER: 200, COURSE_ADMIN: 200, PLATFORM_ADMIN: 404 });
+    await expectMatrix(t, p.token, 'post', api(`/nodes/${ch.id}/unpublish`), { ...hidden, COURSE_TEACHER: 200, COURSE_ADMIN: 200, PLATFORM_ADMIN: 403 });
+    await expectMatrix(t, p.token, 'post', api('/nodes'), { ...hidden, COURSE_TEACHER: 422, COURSE_ADMIN: 422, PLATFORM_ADMIN: 403 }, { courseId, nodeType: 'SECTION', title: 'x', sortKey: 'a0' });
   });
 });
 
@@ -161,7 +161,7 @@ describe('bulk publish', () => {
 
   it('role matrix; needs at least one id', async () => {
     const ch = (await node({ parentId: null, nodeType: 'CHAPTER', title: 'R', sortKey: key() })).body.id;
-    await expectMatrix(t, p.token, 'post', api(`/courses/${courseId}/nodes/publish`), { anon: 401, STUDENT: 404, TEACHER: 404, COURSE_TEACHER: 200, COURSE_ADMIN: 200, PLATFORM_ADMIN: 200 }, { nodeIds: [ch] });
+    await expectMatrix(t, p.token, 'post', api(`/courses/${courseId}/nodes/publish`), { anon: 401, STUDENT: 404, TEACHER: 404, COURSE_TEACHER: 200, COURSE_ADMIN: 200, PLATFORM_ADMIN: 403 }, { nodeIds: [ch] });
     expect((await publishMany([])).body.code).toBe('VALIDATION_FAILED');
   });
 });

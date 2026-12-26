@@ -98,7 +98,7 @@ it('contact form takes an email or a Bangladeshi phone (stored as +8801…)', as
 it('home carousel (W3-31): course + promo slides, public read hides unpublished courses', async () => {
   const admin = await createUser(t.prisma, 'PLATFORM_ADMIN');
   const A = bearer(t.tokenFor(admin));
-  const { course } = await publishedCourse(t, admin);
+  const { course } = await publishedCourse(t, await createUser(t.prisma, 'TEACHER'));
   const slide = { id: 's1', type: 'course', courseId: course.id, on: true, img: { light: '', dark: '' }, alt: '', link: { kind: 'course', courseId: course.id } };
   const promo = { id: 'p1', type: 'promo', on: true, img: { light: '/art/hero-graph-dark.jpg', dark: '' }, alt: 'Offer', link: { kind: 'page', page: '/courses' } };
   const base = (await t.http().get(api('/admin/site-pages')).set(A)).body.find((r: { page: string }) => r.page === 'home').version;

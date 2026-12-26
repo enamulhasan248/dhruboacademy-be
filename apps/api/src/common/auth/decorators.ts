@@ -21,7 +21,7 @@ export interface CourseRoleRule {
   resource: CourseResource;
 }
 export const COURSE_ROLE = 'courseRole';
-/** Course-level role on the course behind a route param (CourseRoleGuard). Platform admins always pass. */
+/** Course-level role on the course behind a route param (CourseRoleGuard). Platform admins pass here; @Perm keeps Admins out of the studio (D-056). */
 export const CourseRole = (role: CourseRoleName, param = 'courseId', resource: CourseResource = 'course') =>
   SetMetadata(COURSE_ROLE, { role, param, resource } satisfies CourseRoleRule);
 

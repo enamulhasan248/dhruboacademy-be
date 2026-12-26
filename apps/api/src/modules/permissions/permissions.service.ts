@@ -17,6 +17,13 @@ const keysOf = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is 
 export const templateRoleOf = (u: { role: string; isSuperAdmin: boolean }): TemplateRole | null =>
   u.isSuperAdmin ? null : u.role === 'PLATFORM_ADMIN' ? 'ADMIN' : u.role === 'TEACHER' ? 'TEACHER' : null;
 
+/** The only studio routes the admin console uses; every other studio route is closed to Admins (D-056). */
+const ADMIN_STUDIO_KEYS: Partial<Record<PermissionKey, PermissionKey>> = {
+  'studio.courses.unpublish': 'admin.courses.unpublish',
+  'studio.pricing.setPrice': 'admin.courses.setPrice',
+  'studio.history.view': 'admin.courses.view',
+};
+
 /** What each template starts with: everything, except that pricing and coupons are given to teachers one by one (D-057). */
 const STARTING_KEYS: Record<TemplateRole, PermissionKey[]> = {
   ADMIN: ALL_PERMISSIONS.admin,
@@ -58,15 +65,12 @@ export class PermissionsService implements OnApplicationBootstrap {
     return { role: u.role, isSuperAdmin: u.isSuperAdmin, keys: new Set(keysOf(u.permissions)) };
   }
 
-  /**
-   * Admins on studio routes (they may open any course) are governed by their admin course permissions:
-   * view → admin.courses.view, unpublish and setPrice → the same admin.courses action, any other change → admin.courses.update.
-   */
-  allows(who: Access, key: PermissionKey) {
+  /** The Super Admin may do everything. Course content belongs to its teachers: Admins get no studio permission (D-056). */
+  allows(who: Access, key: PermissionKey): boolean {
     if (who.isSuperAdmin) return true;
     if (who.role === 'PLATFORM_ADMIN' && key.startsWith('studio.')) {
-      const action = key.split('.')[2];
-      return who.keys.has(action === 'view' ? 'admin.courses.view' : action === 'unpublish' ? 'admin.courses.unpublish' : action === 'setPrice' ? 'admin.courses.setPrice' : 'admin.courses.update');
+      const adminKey = ADMIN_STUDIO_KEYS[key];
+      return !!adminKey && who.keys.has(adminKey);
     }
     return who.keys.has(key);
   }

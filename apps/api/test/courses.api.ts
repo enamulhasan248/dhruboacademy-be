@@ -92,10 +92,10 @@ describe('edit (T-02, CA-03)', () => {
   it('role × route matrix on course routes', async () => {
     const c = p.course.id;
     const hidden = { anon: 401, STUDENT: 404, TEACHER: 404 };
-    await expectMatrix(t, p.token, 'get', api(`/studio/courses/${c}`), { ...hidden, COURSE_TEACHER: 200, COURSE_ADMIN: 200, PLATFORM_ADMIN: 200 });
-    await expectMatrix(t, p.token, 'get', api(`/courses/${c}/teachers`), { ...hidden, COURSE_TEACHER: 200, COURSE_ADMIN: 200, PLATFORM_ADMIN: 200 });
-    await expectMatrix(t, p.token, 'get', api(`/courses/${c}/coupons`), { ...hidden, COURSE_TEACHER: 404, COURSE_ADMIN: 200, PLATFORM_ADMIN: 200 });
-    await expectMatrix(t, p.token, 'post', api(`/courses/${c}/publish`), { ...hidden, COURSE_TEACHER: 404, COURSE_ADMIN: 422, PLATFORM_ADMIN: 422 });
+    await expectMatrix(t, p.token, 'get', api(`/studio/courses/${c}`), { ...hidden, COURSE_TEACHER: 200, COURSE_ADMIN: 200, PLATFORM_ADMIN: 404 });
+    await expectMatrix(t, p.token, 'get', api(`/courses/${c}/teachers`), { ...hidden, COURSE_TEACHER: 200, COURSE_ADMIN: 200, PLATFORM_ADMIN: 404 });
+    await expectMatrix(t, p.token, 'get', api(`/courses/${c}/coupons`), { ...hidden, COURSE_TEACHER: 404, COURSE_ADMIN: 200, PLATFORM_ADMIN: 404 });
+    await expectMatrix(t, p.token, 'post', api(`/courses/${c}/publish`), { ...hidden, COURSE_TEACHER: 404, COURSE_ADMIN: 422, PLATFORM_ADMIN: 403 });
     // Teacher search: course admins only (a teacher who admins no course gets 404).
     const plain = await createUser(t.prisma, 'TEACHER');
     expect((await t.http().get(api('/studio/teachers')).set(bearer(t.tokenFor(plain)))).status).toBe(404);

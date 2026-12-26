@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { COURSE_ROLE, PERM, ROLES, SUPER_ADMIN } from '../src/common/auth/decorators';
 import { AuthEmails } from '../src/modules/auth/auth-emails';
 import { PermissionsService } from '../src/modules/permissions/permissions.service';
-import { bearer, createCourse, createTestApp, createUser, resetRateLimits, type TestApp } from './helpers';
+import { bearer, createCourse, createTestApp, createUser, publishedCourse, resetRateLimits, type TestApp } from './helpers';
 
 // W3-32…35 menu permissions: Super Admin → Admin → teachers. Enforced per request by PermissionGuard.
 let t: TestApp;
@@ -41,7 +41,7 @@ it('/me carries the permissions; the super admin has all of them', async () => {
   const sup = await superAdmin();
   const me = (await t.http().get(api('/me')).set(bearer(t.tokenFor(sup)))).body;
   expect(me.isSuperAdmin).toBe(true);
-  expect(me.permissions).toHaveLength(ALL_PERMISSIONS.admin.length + ALL_PERMISSIONS.studio.length);
+  expect(me.permissions).toEqual([...ALL_PERMISSIONS.admin, ...ALL_PERMISSIONS.studio]);
 });
 
 it('admins: a missing view hides the page (404), a missing action is refused (403); applies on the next request', async () => {
@@ -77,12 +77,47 @@ it('teachers need both the permission and the course role', async () => {
   await t.http().patch(api(`/courses/${c2.id}`)).set(full).send({ lockVersion: 0, title: `Renamed ${Date.now()}` }).expect(200);
 });
 
-it('admins in the studio follow their admin course permissions', async () => {
-  const owner = await createUser(t.prisma, 'TEACHER');
-  const course = await createCourse(t.prisma, owner.id);
-  const A = bearer(t.tokenFor(await createUser(t.prisma, 'PLATFORM_ADMIN', { permissions: without('admin', 'admin.courses.update') })));
-  await t.http().get(api(`/studio/courses/${course.id}`)).set(A).expect(200);
-  expect((await t.http().patch(api(`/courses/${course.id}`)).set(A).send({ lockVersion: 0, title: 'x' })).body.code).toBe('PERMISSION_DENIED');
+it('the Super Admin gets every studio permission; Admins none, except unpublish, price and history through the admin ones (D-056)', () => {
+  const perms = t.app.get(PermissionsService);
+  const open = (isSuperAdmin: boolean, keys: string[]) => ALL_PERMISSIONS.studio.filter((k) => perms.allows({ role: 'PLATFORM_ADMIN', isSuperAdmin, keys: new Set(keys) }, k));
+  expect(open(true, [])).toEqual(ALL_PERMISSIONS.studio);
+  expect(open(false, [...ALL_PERMISSIONS.admin, ...ALL_PERMISSIONS.studio])).toEqual(['studio.courses.unpublish', 'studio.pricing.setPrice', 'studio.history.view']);
+  expect(open(false, without('admin', 'admin.courses.unpublish', 'admin.courses.setPrice', 'admin.courses.view'))).toEqual([]);
+});
+
+it('Admins cannot use the studio, even on a course they created; their course actions still work; the Super Admin can do everything (D-056)', async () => {
+  const { course, text, quizId, pdf } = await publishedCourse(t, await createUser(t.prisma, 'TEACHER'));
+  const admin = await createUser(t.prisma, 'PLATFORM_ADMIN');
+  const A = bearer(t.tokenFor(admin));
+  const own = await createCourse(t.prisma, admin.id);
+  for (const p of ['/studio/courses', '/studio/earnings', `/studio/courses/${own.id}`, `/courses/${own.id}/nodes`, `/courses/${course.id}/nodes`, `/courses/${course.id}/media`, `/studio/quizzes/${quizId}`])
+    expect([p, (await t.http().get(api(p)).set(A)).status]).toEqual([p, 404]);
+  const writes = [
+    t.http().post(api('/courses')).send({ title: 'x' }),
+    t.http().patch(api(`/courses/${course.id}`)).send({ lockVersion: 0, title: 'x' }),
+    t.http().patch(api(`/courses/${course.id}`)).send({ lockVersion: 0, price: 500, title: 'x' }),
+    t.http().post(api('/nodes')).send({ courseId: own.id, nodeType: 'CHAPTER', title: 'x', sortKey: 'a0' }),
+    t.http().post(api(`/nodes/${text.id}/draft`)).send({ title: 'x', contentKind: 'TEXT' }),
+    t.http().post(api(`/nodes/${text.id}/unpublish`)),
+    t.http().delete(api(`/nodes/${text.id}`)),
+    t.http().patch(api(`/quizzes/${quizId}`)).send({ lockVersion: 0 }),
+    t.http().delete(api(`/media/${pdf.id}`)),
+    t.http().delete(api(`/courses/${course.id}`)).send({ reason: 'x' }),
+  ];
+  for (const w of writes) expect((await w.set(A)).body.code).toBe('PERMISSION_DENIED');
+  // What the admin course page uses.
+  for (const p of [`/admin/courses/${course.id}`, `/courses/${course.id}/history`, '/studio/teachers']) await t.http().get(api(p)).set(A).expect(200);
+  // A course an admin owns goes to any teacher, so it is never stuck.
+  await t.http().put(api(`/admin/courses/${own.id}/admin`)).set(A).send({ userId: (await createUser(t.prisma, 'TEACHER')).id, reason: 'handover' }).expect(200);
+  const limited = bearer(t.tokenFor(await createUser(t.prisma, 'PLATFORM_ADMIN', { permissions: without('admin', 'admin.courses.unpublish', 'admin.courses.changeAdmin', 'admin.deleted.restore') })));
+  expect((await t.http().post(api(`/courses/${course.id}/unpublish`)).set(limited).send({})).body.code).toBe('PERMISSION_DENIED');
+  expect((await t.http().get(api('/studio/teachers')).set(limited)).body.code).toBe('PERMISSION_DENIED');
+  expect((await t.http().post(api(`/admin/nodes/${text.id}/restore`)).set(limited).send({ reason: 'x' })).body.code).toBe('PERMISSION_DENIED');
+  const S = bearer(t.tokenFor(await superAdmin()));
+  for (const p of ['/studio/courses', '/studio/earnings', `/studio/courses/${course.id}`, `/courses/${course.id}/nodes`, `/courses/${course.id}/media`, `/studio/quizzes/${quizId}`]) await t.http().get(api(p)).set(S).expect(200);
+  await t.http().post(api('/nodes')).set(S).send({ courseId: course.id, parentId: null, nodeType: 'CHAPTER', title: 'By the Super Admin', sortKey: 'b0' }).expect(201);
+  await t.http().post(api(`/nodes/${text.id}/unpublish`)).set(S).expect(200);
+  await t.http().post(api(`/courses/${course.id}/unpublish`)).set(S).send({ reason: 'x' }).expect(200);
 });
 
 it('admins and the super admin set any price; an admin without the permission cannot (D-057)', async () => {

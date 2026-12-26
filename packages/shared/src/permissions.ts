@@ -1,13 +1,13 @@
 // Menu permissions (W3-32…35). One catalog for the API guard and the web: every menu and every independent
 // action on it. A key is `<area>.<menu>.<action>`: `admin.*` for Admins, `studio.*` for Teachers.
-// The Super Admin always has every key and is the only one who edits them.
+// The Super Admin always has every key and is the only one who edits them. Admins get no studio keys (D-056).
 
 export const PERMISSION_AREAS = {
   admin: {
     dashboard: ['view'],
     users: ['view', 'suspend', 'reactivate', 'deactivate', 'resetPassword'],
     teachers: ['create'],
-    courses: ['view', 'update', 'setPrice', 'unpublish', 'changeAdmin'],
+    courses: ['view', 'setPrice', 'unpublish', 'changeAdmin'],
     deleted: ['view', 'restore', 'decline'],
     enrollments: ['view', 'grant', 'revoke'],
     reviews: ['view', 'hide', 'show'],
