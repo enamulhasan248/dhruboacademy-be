@@ -33,6 +33,8 @@ export class ContactDto {
   phone?: string;
   @trim() @IsString() @IsNotEmpty() @MaxLength(5000) message: string;
   @IsOptional() @IsIn(['en']) locale?: 'en';
+  /** The browser's Pixel event id, so Meta counts the message once. */
+  @IsOptional() @IsUUID() eventId?: string;
 }
 
 export class ContactListQuery extends PageQuery {

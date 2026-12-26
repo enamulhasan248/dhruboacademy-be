@@ -171,7 +171,7 @@ describe('ops (W3-22, W3-24, W3-25, night jobs)', () => {
 
   it('jobs, monitoring and night jobs', async () => {
     const jobs = (await t.http().get(api('/admin/jobs')).set(A)).body;
-    expect(jobs.queues.map((q: { name: string }) => q.name)).toEqual(['email', 'payments', 'media', 'analytics', 'maintenance']);
+    expect(jobs.queues.map((q: { name: string }) => q.name)).toEqual(['email', 'payments', 'media', 'analytics', 'maintenance', 'meta']);
     expect(jobs.outbox).toEqual(expect.objectContaining({ pending: expect.any(Number) }));
     for (const m of ['sharing', 'sign-ins', 'emails']) expect((await t.http().get(api(`/admin/monitoring/${m}`)).set(A)).status).toBe(200);
     const ops = t.app.get(OpsService);

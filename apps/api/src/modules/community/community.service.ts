@@ -4,6 +4,8 @@ import { AppError } from '../../common/errors';
 import { pageOf, skipTake, type PageQuery } from '../../common/pagination';
 import type { RequestCtx } from '../../common/request-context';
 import { PrismaService } from '../../infra/prisma.service';
+import { MarketingService } from '../marketing/marketing.service';
+import { enqueue } from '../notifications/outbox';
 
 const reviewInclude = { user: { select: { fullName: true } }, course: { select: { id: true, slug: true, title: true } } } as const;
 type ReviewRow = Prisma.CourseReviewGetPayload<{ include: typeof reviewInclude }>;
@@ -11,7 +13,10 @@ type ReviewRow = Prisma.CourseReviewGetPayload<{ include: typeof reviewInclude }
 /** Brief NEW items: course reviews (Q3) and the contact form (Q12). */
 @Injectable()
 export class CommunityService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly marketing: MarketingService,
+  ) {}
 
   private view(r: ReviewRow) {
     return { id: r.id, rating: r.rating, body: r.body, status: r.status, author: { fullName: r.user.fullName }, course: r.course, createdAt: r.createdAt, updatedAt: r.updatedAt };
@@ -79,12 +84,14 @@ export class CommunityService {
   }
 
   // ---- contact form ----
-  async contact(ctx: RequestCtx, d: { name: string; email?: string; phone?: string; message: string; locale?: 'en' | 'bn' }) {
+  async contact(ctx: RequestCtx, d: { name: string; email?: string; phone?: string; message: string; locale?: 'en' | 'bn'; eventId?: string }) {
     // Phone is stored in one form (+8801XXXXXXXXX) so the inbox can call or WhatsApp it directly.
     const phone = d.phone ? `+880${d.phone.replace(/^(\+?880|0)/, '')}` : null;
-    await withSystem(this.prisma.db, 'contact-form', (tx) =>
-      tx.contactMessage.create({ data: { name: d.name, email: d.email ?? null, phone, message: d.message, locale: 'en', userId: ctx.userId ?? null } }),
-    );
+    await withSystem(this.prisma.db, 'contact-form', async (tx) => {
+      const m = await tx.contactMessage.create({ data: { name: d.name, email: d.email ?? null, phone, message: d.message, locale: 'en', userId: ctx.userId ?? null } });
+      await this.marketing.remember(ctx, m.id, d.eventId);
+      await enqueue(tx, { eventType: 'CONTACT_RECEIVED', aggregateType: 'contact_message', aggregateId: m.id });
+    });
   }
 
   async contactList(q: PageQuery & { status?: 'NEW' | 'HANDLED' }) {

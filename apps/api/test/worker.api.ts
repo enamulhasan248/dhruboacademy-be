@@ -45,6 +45,7 @@ it('relays PENDING rows to their queue with jobId = outbox id, once', async () =
   expect(job?.name).toBe('USER_REGISTERED');
   expect(job?.data).toMatchObject({ outboxId: String(row.id), payload: { hello: 'world' } });
   expect(job?.opts.attempts).toBe(5);
+  expect((await queues.get('meta').getJob(`outbox-${row.id}`))?.name).toBe('USER_REGISTERED'); // also reported to Meta (D-060)
 
   const after = await prisma.outboxEvent.findUnique({ where: { id: row.id } });
   expect(after?.status).toBe('PUBLISHED');
