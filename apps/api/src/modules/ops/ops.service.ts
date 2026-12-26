@@ -12,6 +12,7 @@ import { RedisService } from '../../infra/redis';
 import { JobRegistry } from '../../jobs/job-registry';
 import { QUEUES, type QueueName } from '../../jobs/queues';
 import { QueuesService } from '../../jobs/queues.service';
+import { MARKETING_KEY } from '../marketing/marketing.service';
 import { PAYMENT_METHODS_KEY } from '../payments/payment-methods.service';
 import { PayoutsService } from '../payouts/payouts.service';
 
@@ -144,7 +145,7 @@ export class OpsService implements OnModuleInit {
 
   // ---- W3-22 settings ----
   async settings() {
-    const rows = await this.prisma.db.platformSetting.findMany({ where: { key: { not: PAYMENT_METHODS_KEY } }, orderBy: { key: 'asc' } }); // has its own page
+    const rows = await this.prisma.db.platformSetting.findMany({ where: { key: { notIn: [PAYMENT_METHODS_KEY, MARKETING_KEY] } }, orderBy: { key: 'asc' } }); // these have their own pages
     return rows.map((r) => ({ key: r.key, value: r.value, description: r.description, editable: !!SETTINGS[r.key], bounds: SETTINGS[r.key] ?? null, updatedAt: r.updatedAt }));
   }
 

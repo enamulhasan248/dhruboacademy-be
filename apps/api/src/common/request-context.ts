@@ -24,6 +24,8 @@ declare global {
 export interface RequestCtx extends AuditContext {
   locale: Locale;
   user?: AuthUser;
+  /** Raw browser cookies; check a value before using it. */
+  cookies?: Record<string, unknown>;
 }
 
 export function ctxOf(req: Request): RequestCtx {
@@ -36,6 +38,7 @@ export function ctxOf(req: Request): RequestCtx {
     source: 'api',
     locale: req.locale,
     user: req.user,
+    cookies: req.cookies,
   };
 }
 

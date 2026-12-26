@@ -8,6 +8,7 @@ import type { RequestCtx } from '../../common/request-context';
 import { ENV, type Env } from '../../config/env';
 import { PrismaService } from '../../infra/prisma.service';
 import { AnalyticsService } from '../analytics/analytics.service';
+import { MarketingService } from '../marketing/marketing.service';
 import { enqueue } from '../notifications/outbox';
 import { SettingsService } from '../settings/settings.service';
 import { UsersService } from '../users/users.service';
@@ -33,6 +34,7 @@ export class AuthService {
     private readonly users: UsersService,
     private readonly settings: SettingsService,
     private readonly analytics: AnalyticsService,
+    private readonly marketing: MarketingService,
     private readonly jwt: JwtService,
     @Inject(ENV) private readonly env: Env,
   ) {}
@@ -54,6 +56,7 @@ export class AuthService {
           if (t.first) await this.users.setTouches(tx, u.id, t.first, t.last);
         }
         await this.event(tx, ctx, 'SIGNUP', { userId: u.id, success: true });
+        await this.marketing.remember(ctx, u.id);
         await enqueue(tx, { eventType: 'USER_REGISTERED', aggregateType: 'user', aggregateId: u.id });
         return u;
       },

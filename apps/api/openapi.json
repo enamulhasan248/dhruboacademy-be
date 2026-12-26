@@ -1,6 +1,93 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/api/v1/marketing": {
+      "get": {
+        "operationId": "MarketingController_forWeb",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "site"
+        ]
+      }
+    },
+    "/api/v1/admin/marketing": {
+      "get": {
+        "operationId": "AdminMarketingController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "operationId": "AdminMarketingController_save",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/marketing/test": {
+      "post": {
+        "operationId": "AdminMarketingController_test",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sends one test event now, so a wrong ID or token shows at once.",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/me": {
       "get": {
         "operationId": "MeController_me",
@@ -5174,6 +5261,43 @@
       }
     },
     "schemas": {
+      "MarketingDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "pixelId": {
+            "type": "string",
+            "description": "Empty only while tracking is off.",
+            "pattern": "^(\\d{5,20})?$"
+          },
+          "accessToken": {
+            "type": "string",
+            "description": "Empty = keep the saved one.",
+            "maxLength": 1000
+          },
+          "testEventCode": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]{0,40}$"
+          },
+          "domainCode": {
+            "type": "string",
+            "pattern": "^[\\w-]{0,200}$"
+          },
+          "googleCode": {
+            "type": "string",
+            "pattern": "^[\\w-]{0,200}$"
+          }
+        },
+        "required": [
+          "enabled",
+          "pixelId",
+          "testEventCode",
+          "domainCode",
+          "googleCode"
+        ]
+      },
       "UpdateMeDto": {
         "type": "object",
         "properties": {
@@ -6665,6 +6789,11 @@
             "enum": [
               "en"
             ]
+          },
+          "eventId": {
+            "type": "string",
+            "description": "The browser's Pixel event id, so Meta counts the message once.",
+            "format": "uuid"
           }
         },
         "required": [
