@@ -13,12 +13,12 @@ import { CoursesService } from './courses.service';
 export class StudioCoursesController {
   constructor(private readonly courses: CoursesService) {}
 
-  @Perm('studio.courses.view') @Roles('TEACHER') @Get('studio/courses')
+  @Perm('studio.courses.view') @Roles('TEACHER', 'PLATFORM_ADMIN') @Get('studio/courses')
   list(@Ctx() ctx: RequestCtx) {
     return this.courses.studioList(ctx);
   }
 
-  @Perm('studio.courses.create') @Roles('TEACHER') @Post('courses')
+  @Perm('studio.courses.create') @Roles('TEACHER', 'PLATFORM_ADMIN') @Post('courses')
   create(@Ctx() ctx: RequestCtx, @Body() dto: CreateCourseDto) {
     return this.courses.create(ctx, dto);
   }

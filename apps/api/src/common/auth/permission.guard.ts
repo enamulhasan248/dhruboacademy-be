@@ -27,7 +27,7 @@ export class PermissionGuard implements CanActivate {
     const req = context.switchToHttp().getRequest<Request>();
     if (!req.user) throw new AppError('UNAUTHORIZED');
     const who = await this.perms.access(req.user.id);
-    if (superOnly && who.isSuperAdmin) return true;
+    if (who.isSuperAdmin) return true;
     if (superOnly || !rule) throw new AppError('NOT_FOUND');
     const keys = typeof rule.keys === 'function' ? rule.keys(req) : rule.keys;
     const ok = rule.any ? keys.some((k) => this.perms.allows(who, k)) : keys.every((k) => this.perms.allows(who, k));

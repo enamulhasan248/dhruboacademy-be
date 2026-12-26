@@ -21,13 +21,13 @@ export interface CourseRoleRule {
   resource: CourseResource;
 }
 export const COURSE_ROLE = 'courseRole';
-/** Course-level role on the course behind a route param (CourseRoleGuard). Platform admins pass here; @Perm keeps them out of the studio (D-056). */
+/** Course-level role on the course behind a route param (CourseRoleGuard). Platform admins pass here; @Perm keeps Admins out of the studio (D-056). */
 export const CourseRole = (role: CourseRoleName, param = 'courseId', resource: CourseResource = 'course') =>
   SetMetadata(COURSE_ROLE, { role, param, resource } satisfies CourseRoleRule);
 
 export const PERM = 'perm';
 export type PermRule = { any: boolean; keys: PermissionKey[] | ((req: Request) => PermissionKey[]) };
-/** Menu permissions the route needs, all of them (PermissionGuard). The Super Admin has every `admin.*` key. */
+/** Menu permissions the route needs, all of them (PermissionGuard). The Super Admin always passes. */
 export const Perm = (...keys: PermissionKey[]) => SetMetadata(PERM, { any: false, keys } satisfies PermRule);
 /** At least one of these menu permissions. */
 export const PermAny = (...keys: PermissionKey[]) => SetMetadata(PERM, { any: true, keys } satisfies PermRule);

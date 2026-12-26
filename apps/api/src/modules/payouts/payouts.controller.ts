@@ -63,7 +63,7 @@ export class AdminPayoutsController {
 export class StudioEarningsController {
   constructor(private readonly payouts: PayoutsService) {}
 
-  @Perm('studio.earnings.view') @Roles('TEACHER') @Get('earnings')
+  @Perm('studio.earnings.view') @Roles('TEACHER', 'PLATFORM_ADMIN') @Get('earnings')
   mine(@Ctx() ctx: RequestCtx) {
     return this.payouts.myEarnings(ctx);
   }
