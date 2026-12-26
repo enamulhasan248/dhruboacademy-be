@@ -101,9 +101,8 @@ export class CoursesService {
   }
 
   async update(ctx: RequestCtx, courseId: string, d: UpdateCourseDto) {
-    const role = await this.myRole(ctx, courseId);
-    // CA-03: only the course admin sets the price; to others the field simply doesn't exist.
-    if (d.price !== undefined && role === 'TEACHER') throw new AppError('VALIDATION_FAILED', { fields: { price: 'NOT_ALLOWED' } });
+    // CA-03: only the course admin or a platform admin sets the price; to others the field simply doesn't exist.
+    if (d.price !== undefined && ctx.role !== 'PLATFORM_ADMIN' && (await this.myRole(ctx, courseId)) === 'TEACHER') throw new AppError('VALIDATION_FAILED', { fields: { price: 'NOT_ALLOWED' } });
     const course = await this.require(courseId);
     // Only a new title is checked: courses that already shared a name stay editable.
     if (d.title && d.title !== course.title) await this.requireFreeTitle(d.title, courseId);

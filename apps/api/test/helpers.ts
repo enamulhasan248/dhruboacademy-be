@@ -51,7 +51,7 @@ export async function createUser(prisma: PrismaClient, role: AuthUser['role'] = 
         passwordHash: 'x',
         role,
         emailVerifiedAt: new Date(),
-        // Staff get every permission of their area, as the start-up backfill gives existing accounts.
+        // Staff get every permission of their area (real teachers start without pricing, D-057).
         ...(role !== 'STUDENT' && { permissions: ALL_PERMISSIONS[role === 'TEACHER' ? 'studio' : 'admin'], permissionsFrom: 1 }),
         ...extra,
       },

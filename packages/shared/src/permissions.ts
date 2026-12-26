@@ -7,7 +7,7 @@ export const PERMISSION_AREAS = {
     dashboard: ['view'],
     users: ['view', 'suspend', 'reactivate', 'deactivate', 'resetPassword'],
     teachers: ['create'],
-    courses: ['view', 'update', 'unpublish', 'changeAdmin'],
+    courses: ['view', 'update', 'setPrice', 'unpublish', 'changeAdmin'],
     deleted: ['view', 'restore', 'decline'],
     enrollments: ['view', 'grant', 'revoke'],
     reviews: ['view', 'hide', 'show'],

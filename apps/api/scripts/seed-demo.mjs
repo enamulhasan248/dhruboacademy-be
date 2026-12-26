@@ -176,7 +176,7 @@ async function buildCourse(spec, tokens) {
     await call('POST', `/nodes/${ch.id}/publish`, { token: tk, body: {} })
   }
   const fresh = await call('GET', `/studio/courses/${course.id}`, { token: tk })
-  if (spec.price) await call('PATCH', `/courses/${course.id}`, { token: tk, body: { lockVersion: fresh.lockVersion, price: spec.price } })
+  if (spec.price) await call('PATCH', `/courses/${course.id}`, { token: tokens.admin, body: { lockVersion: fresh.lockVersion, price: spec.price } })
   await call('POST', `/courses/${course.id}/publish`, { token: tk, body: {} })
   return course
 }
@@ -207,7 +207,9 @@ async function main() {
   const ids = {}
   for (const [key, u] of Object.entries(users)) {
     const t = templates[u.role === 'PLATFORM_ADMIN' ? 'ADMIN' : u.role]
-    const access = t && { permissions: t.keys, permissionsFrom: t.version, permissionsChangedAt: new Date() }
+    // Nusrat is the demo teacher who was given pricing and coupons (off by default).
+    const extra = key === 'nusrat' ? ['view', 'setPrice', 'create', 'update'].map((a) => `studio.pricing.${a}`) : []
+    const access = t && { permissions: [...new Set([...t.keys, ...extra])], permissionsFrom: t.version, permissionsChangedAt: new Date() }
     const row = await withSystem(prisma, 'seed-demo', (tx) =>
       tx.user.create({ data: { ...u, ...access, passwordHash, emailVerifiedAt: new Date(), passwordChangedAt: new Date() } }),
     )

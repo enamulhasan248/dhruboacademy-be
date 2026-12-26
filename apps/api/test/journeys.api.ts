@@ -50,7 +50,8 @@ it('teacher → student → admin: build and publish, sign up from an ad, verify
   await t.http().post(api(`/nodes/${lesson.id}/draft`)).set(T).send({ title: 'প্রথম পাঠ', contentKind: 'TEXT', body: doc('শুরু') }).expect(200);
   await t.http().post(api(`/quizzes/${quizNode.quizId}/questions`)).set(T).send({ questionType: 'TRUE_FALSE', prompt: doc('২+২=৪?'), sortKey: 'a0', options: [{ label: 'সত্য', isCorrect: true, sortKey: 'a0' }, { label: 'মিথ্যা', isCorrect: false, sortKey: 'a1' }] }).expect(201);
   for (const id of [lesson.id, quizNode.id, ch.id]) await t.http().post(api(`/nodes/${id}/publish`)).set(T).expect(200);
-  await t.http().patch(api(`/courses/${course.id}`)).set(T).send({ lockVersion: course.lockVersion, price: 1500 }).expect(200);
+  // Teachers start without the pricing permission, so the admin sets the price (D-057).
+  await t.http().patch(api(`/courses/${course.id}`)).set(A).send({ lockVersion: course.lockVersion, price: 1500 }).expect(200);
   await t.http().post(api(`/courses/${course.id}/publish`)).set(T).expect(200);
   expect((await t.http().get(api(`/courses/${course.slug}`))).body).toMatchObject({ price: '1500.00', status: 'PUBLISHED' });
 
