@@ -4,6 +4,7 @@ import { OUTBOX_ROUTES } from './queues';
 const WRITTEN = [
   'USER_REGISTERED', 'EMAIL_VERIFICATION_REQUESTED', 'PASSWORD_RESET_REQUESTED', 'TEACHER_CREATED', // auth / users
   'COURSE_CHANGED', 'COURSE_PUBLISHED', 'MEDIA_WEBHOOK', 'REFUND_REQUESTED', 'SITE_PAGE_PUBLISHED', // courses, media, payments, site pages
+  'PAYMENT_REJECTED', // payment review
   'ORDER_PAID', 'REFUND_COMPLETED', 'PAYMENT_NEEDS_REVIEW', // DB triggers (001_rules.sql)
 ];
 it('routes every outbox event type', () => {

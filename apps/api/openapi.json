@@ -332,6 +332,256 @@
         ]
       }
     },
+    "/api/v1/admin/permissions/people": {
+      "get": {
+        "operationId": "PermissionsController_people",
+        "parameters": [
+          {
+            "name": "role",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ADMIN",
+                "TEACHER"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "W3-32: Admins or Teachers with their permissions.",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/permissions/people/{id}": {
+      "get": {
+        "operationId": "PermissionsController_person",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "operationId": "PermissionsController_setPerson",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePermissionsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "W3-33: replaces the person's permissions; takes effect on their next request.",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/permissions/templates": {
+      "get": {
+        "operationId": "PermissionsController_templates",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "W3-34",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/permissions/templates/{role}": {
+      "put": {
+        "operationId": "PermissionsController_setTemplate",
+        "parameters": [
+          {
+            "name": "role",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "TEACHER",
+                "ADMIN"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePermissionsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/permissions/templates/{role}/copy": {
+      "post": {
+        "operationId": "PermissionsController_copy",
+        "parameters": [
+          {
+            "name": "role",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "TEACHER",
+                "ADMIN"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyTemplateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/admins": {
+      "get": {
+        "operationId": "PermissionsController_admins",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "W3-35: Super Admins and Admins.",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "PermissionsController_createAdmin",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAdminDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "W3-35: new Admin with the Admin template; the temporary password is shown once.",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/analytics/events": {
       "post": {
         "operationId": "AnalyticsController_events",
@@ -1071,6 +1321,14 @@
             }
           },
           {
+            "name": "tag",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "sort",
             "required": false,
             "in": "query",
@@ -1154,6 +1412,7 @@
             "bearer": []
           }
         ],
+        "summary": "Admins reach this for the price only (D-057).",
         "tags": [
           "studio"
         ]
@@ -1386,7 +1645,7 @@
             "bearer": []
           }
         ],
-        "summary": "Add-teacher search: course admins only, so the teacher list isn't public to every teacher.",
+        "summary": "Add-teacher and change-course-admin search: course admins and platform admins only, so the teacher list isn't public to every teacher.",
         "tags": [
           "studio"
         ]
@@ -2143,6 +2402,45 @@
         ]
       }
     },
+    "/api/v1/courses/{courseId}/nodes/publish": {
+      "post": {
+        "operationId": "ContentController_publishMany",
+        "parameters": [
+          {
+            "name": "courseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishNodesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Bulk publish: what can go live does, the rest comes back in `skipped`.",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
     "/api/v1/nodes/{id}/unpublish": {
       "post": {
         "operationId": "ContentController_unpublish",
@@ -2173,6 +2471,45 @@
             "bearer": []
           }
         ],
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/api/v1/nodes/{id}/restore-request": {
+      "post": {
+        "operationId": "ContentController_requestRestore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "W2-13 (Brief Q13): ask the platform admin to restore a deleted batch.",
         "tags": [
           "studio"
         ]
@@ -2225,6 +2562,14 @@
             }
           },
           {
+            "name": "tag",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "sort",
             "required": false,
             "in": "query",
@@ -2242,6 +2587,21 @@
             "description": ""
           }
         },
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/v1/hashtags": {
+      "get": {
+        "operationId": "CatalogController_hashtags",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Popular hashtags on published courses (W1-02 chips, studio suggestions).",
         "tags": [
           "catalog"
         ]
@@ -2361,6 +2721,72 @@
         },
         "tags": [
           "catalog"
+        ]
+      }
+    },
+    "/api/v1/me/avatar": {
+      "post": {
+        "operationId": "MediaController_avatarUpload",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvatarUploadDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "W2-20 / W1-15 profile photo: presigned upload of the caller's own image (no course).",
+        "tags": [
+          "media"
+        ]
+      }
+    },
+    "/api/v1/me/avatar/{id}/complete": {
+      "post": {
+        "operationId": "MediaController_avatarComplete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Checks the stored file, then makes it the caller's public photo.",
+        "tags": [
+          "media"
         ]
       }
     },
@@ -2616,6 +3042,34 @@
         ]
       }
     },
+    "/api/v1/me/courses/{courseId}/certificate": {
+      "get": {
+        "operationId": "LearningController_certificate",
+        "parameters": [
+          {
+            "name": "courseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "learning"
+        ]
+      }
+    },
     "/api/v1/me/progress/{nodeId}": {
       "put": {
         "operationId": "LearningController_save",
@@ -2810,6 +3264,74 @@
         ]
       }
     },
+    "/api/v1/payment-methods": {
+      "get": {
+        "operationId": "PaymentMethodsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "checkout"
+        ]
+      }
+    },
+    "/api/v1/admin/payment-methods": {
+      "get": {
+        "operationId": "AdminPaymentMethodsController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/payment-methods/bkash": {
+      "put": {
+        "operationId": "AdminPaymentMethodsController_setBkash",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BkashSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The QR code image is uploaded first through /admin/site-pages/images, which returns its link.",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/coupons/check": {
       "post": {
         "operationId": "CommerceController_check",
@@ -2891,6 +3413,45 @@
             "bearer": []
           }
         ],
+        "tags": [
+          "checkout"
+        ]
+      }
+    },
+    "/api/v1/orders/{id}/bkash": {
+      "post": {
+        "operationId": "CommerceController_bkash",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BkashPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Manual bKash (D-059): the number and transaction id of a transfer the student already made.",
         "tags": [
           "checkout"
         ]
@@ -3649,6 +4210,45 @@
         ]
       }
     },
+    "/api/v1/admin/restore-requests/{id}/decline": {
+      "post": {
+        "operationId": "AdminCoursesController_declineRestore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Brief Q13: turn down a restore request (restoring the batch closes it automatically).",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/enrollments": {
       "get": {
         "operationId": "AdminCoursesController_enrollments",
@@ -4020,10 +4620,545 @@
           "admin"
         ]
       }
+    },
+    "/api/v1/reviews": {
+      "get": {
+        "operationId": "CommunityController_reviews",
+        "parameters": [
+          {
+            "name": "courseId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "minRating",
+            "required": false,
+            "in": "query",
+            "description": "Home page strip: only 4–5 star reviews.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 5,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/v1/me/reviews/{courseId}": {
+      "get": {
+        "operationId": "CommunityController_mine",
+        "parameters": [
+          {
+            "name": "courseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "community"
+        ]
+      },
+      "put": {
+        "operationId": "CommunityController_save",
+        "parameters": [
+          {
+            "name": "courseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/v1/contact": {
+      "post": {
+        "operationId": "CommunityController_contact",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "community"
+        ]
+      }
+    },
+    "/api/v1/admin/reviews": {
+      "get": {
+        "operationId": "AdminCommunityController_reviews",
+        "parameters": [
+          {
+            "name": "courseId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "VISIBLE",
+                "HIDDEN"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/reviews/{id}/hide": {
+      "post": {
+        "operationId": "AdminCommunityController_hide",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/reviews/{id}/show": {
+      "post": {
+        "operationId": "AdminCommunityController_show",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/contact-messages": {
+      "get": {
+        "operationId": "AdminCommunityController_messages",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "NEW",
+                "HANDLED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/contact-messages/{id}/handle": {
+      "post": {
+        "operationId": "AdminCommunityController_handle",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/site-pages/{page}": {
+      "get": {
+        "operationId": "SiteController_live",
+        "parameters": [
+          {
+            "name": "page",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "site"
+        ]
+      }
+    },
+    "/api/v1/admin/site-pages": {
+      "get": {
+        "operationId": "AdminSiteController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/site-pages/images": {
+      "post": {
+        "operationId": "AdminSiteController_imageUpload",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteImageUploadDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Image slot upload: the caller's own image, presigned (≤ 2 MB, JPG / PNG / WebP).",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/site-pages/images/{id}/complete": {
+      "post": {
+        "operationId": "AdminSiteController_imageComplete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Checks the stored file, makes it public and returns the link to put in the content.",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/site-pages/{page}": {
+      "get": {
+        "operationId": "AdminSiteController_get",
+        "parameters": [
+          {
+            "name": "page",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/site-pages/{page}/draft": {
+      "put": {
+        "operationId": "AdminSiteController_saveDraft",
+        "parameters": [
+          {
+            "name": "page",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteDraftDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      },
+      "delete": {
+        "operationId": "AdminSiteController_discardDraft",
+        "parameters": [
+          {
+            "name": "page",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/site-pages/{page}/publish": {
+      "post": {
+        "operationId": "AdminSiteController_publish",
+        "parameters": [
+          {
+            "name": "page",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SitePublishDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      }
     }
   },
   "info": {
-    "title": "Shikhi API",
+    "title": "Dhrubo Academy API",
     "description": "",
     "version": "1",
     "contact": {}
@@ -4049,17 +5184,28 @@
           "preferredLocale": {
             "type": "string",
             "enum": [
-              "en",
-              "bn"
+              "en"
             ]
           },
           "bio": {
             "type": "string",
             "maxLength": 5000
           },
+          "headline": {
+            "type": "string",
+            "description": "Teacher one-liner (Brief Q2).",
+            "maxLength": 160
+          },
+          "avatarMediaId": {
+            "type": "number",
+            "description": "null removes the photo; set a photo with POST /me/avatar + complete.",
+            "enum": [
+              null
+            ]
+          },
           "email": {
             "type": "string",
-            "description": "Changing it clears verification and sends a new link (V-05).",
+            "description": "Staff only; students cannot change it. Changing it clears verification and sends a new link (V-05).",
             "maxLength": 254,
             "format": "email"
           }
@@ -4079,14 +5225,18 @@
           },
           "preferredLocale": {
             "type": "string",
+            "default": "en",
             "enum": [
-              "en",
-              "bn"
+              "en"
             ]
           },
           "bio": {
             "type": "string",
             "maxLength": 5000
+          },
+          "headline": {
+            "type": "string",
+            "maxLength": 160
           },
           "sendWelcome": {
             "type": "boolean"
@@ -4124,6 +5274,72 @@
         },
         "required": [
           "mode"
+        ]
+      },
+      "SavePermissionsDto": {
+        "type": "object",
+        "properties": {
+          "keys": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 80
+            }
+          },
+          "reason": {
+            "type": "string",
+            "description": "Required: permission changes are recorded in the audit log.",
+            "maxLength": 160
+          }
+        },
+        "required": [
+          "keys",
+          "reason"
+        ]
+      },
+      "CopyTemplateDto": {
+        "type": "object",
+        "properties": {
+          "userIds": {
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 160
+          }
+        },
+        "required": [
+          "userIds"
+        ]
+      },
+      "CreateAdminDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email"
+          },
+          "fullName": {
+            "type": "string",
+            "maxLength": 150
+          },
+          "sendWelcome": {
+            "type": "object",
+            "description": "Welcome email with the sign-in link (the temporary password is never emailed).",
+            "default": true
+          }
+        },
+        "required": [
+          "email",
+          "fullName",
+          "sendWelcome"
         ]
       },
       "EventDto": {
@@ -4329,9 +5545,9 @@
           },
           "preferredLocale": {
             "type": "string",
+            "default": "en",
             "enum": [
-              "en",
-              "bn"
+              "en"
             ]
           },
           "anonId": {
@@ -4432,9 +5648,10 @@
           },
           "language": {
             "type": "string",
+            "description": "Bangla was removed as a choice (2026-12-18); older Bangla courses keep theirs.",
+            "default": "en",
             "enum": [
-              "en",
-              "bn"
+              "en"
             ]
           },
           "slug": {
@@ -4450,6 +5667,12 @@
             "type": "object",
             "additionalProperties": true,
             "description": "Tiptap JSON document (never HTML)."
+          },
+          "hashtags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -4480,6 +5703,12 @@
             "type": "string",
             "format": "uuid"
           },
+          "hashtags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "slug": {
             "type": "string",
             "description": "Old slug keeps redirecting (DB).",
@@ -4488,13 +5717,12 @@
           "language": {
             "type": "string",
             "enum": [
-              "en",
-              "bn"
+              "en"
             ]
           },
           "price": {
             "type": "number",
-            "description": "Course admin only (CA-03). BDT; 0 = free; 1–9 refused (gateway minimum).",
+            "description": "Course admin or platform admin (CA-03, D-057). BDT; 0 = free; 1–9 refused (gateway minimum).",
             "minimum": 0,
             "maximum": 500000
           }
@@ -4900,6 +6128,54 @@
           "contentKind"
         ]
       },
+      "PublishNodesDto": {
+        "type": "object",
+        "properties": {
+          "nodeIds": {
+            "minItems": 1,
+            "maxItems": 5000,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "nodeIds"
+        ]
+      },
+      "RestoreRequestDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "AvatarUploadDto": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "mimeType": {
+            "type": "string",
+            "maxLength": 127
+          },
+          "sizeBytes": {
+            "type": "number",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "filename",
+          "mimeType",
+          "sizeBytes"
+        ]
+      },
       "CreateUploadDto": {
         "type": "object",
         "properties": {
@@ -5028,6 +6304,41 @@
           "externalReference"
         ]
       },
+      "BkashSettingsDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "number": {
+            "type": "string",
+            "description": "Empty only while bKash is off.",
+            "pattern": "^(01[3-9]\\d{8})?$"
+          },
+          "accountType": {
+            "type": "string",
+            "enum": [
+              "PERSONAL",
+              "MERCHANT"
+            ]
+          },
+          "qrUrl": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "instructions": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "enabled",
+          "number",
+          "accountType"
+        ]
+      },
       "CouponCheckDto": {
         "type": "object",
         "properties": {
@@ -5066,6 +6377,23 @@
         "required": [
           "courseId",
           "expectedPrice"
+        ]
+      },
+      "BkashPaymentDto": {
+        "type": "object",
+        "properties": {
+          "payerNumber": {
+            "type": "string",
+            "pattern": "^01[3-9]\\d{8}$"
+          },
+          "transactionId": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{8,20}$"
+          }
+        },
+        "required": [
+          "payerNumber",
+          "transactionId"
         ]
       },
       "SetShareDto": {
@@ -5293,6 +6621,116 @@
           "code",
           "discountType",
           "discountValue"
+        ]
+      },
+      "ReviewDto": {
+        "type": "object",
+        "properties": {
+          "rating": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "rating"
+        ]
+      },
+      "ContactDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 150
+          },
+          "email": {
+            "type": "string",
+            "description": "Email or phone: at least one (W1-28 \"Email or Phone\").",
+            "maxLength": 254,
+            "format": "email"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 5000
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "en"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "message"
+        ]
+      },
+      "SiteImageUploadDto": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "mimeType": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp"
+            ]
+          },
+          "sizeBytes": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2097152
+          }
+        },
+        "required": [
+          "filename",
+          "mimeType",
+          "sizeBytes"
+        ]
+      },
+      "SiteDraftDto": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "content"
+        ]
+      },
+      "SitePublishDto": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "baseVersion": {
+            "type": "number",
+            "description": "The live version the editor started from (0 = never published).",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "content",
+          "baseVersion"
         ]
       }
     }

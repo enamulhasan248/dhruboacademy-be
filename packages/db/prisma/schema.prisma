@@ -216,6 +216,12 @@ enum PaymentStatus {
   REJECTED
 }
 
+/// BKASH = manual: the student sends the money and types the transaction id; an admin checks it (D-059).
+enum PaymentMethod {
+  SSLCOMMERZ
+  BKASH
+}
+
 enum RefundStatus {
   REQUESTED
   PROCESSING
@@ -1104,6 +1110,9 @@ model Payment {
   amount           Decimal       @db.Decimal(12, 2)
   currency         String        @default("BDT") @db.Char(3)
   status           PaymentStatus @default(INITIATED)
+  method           PaymentMethod @default(SSLCOMMERZ)
+  /// Manual bKash: the number the student paid from. Its transaction id is bankTranId, and valId while it counts.
+  payerAccount     String?       @map("payer_account") @db.VarChar(20)
   gatewaySessionKey String?      @map("gateway_session_key") @db.VarChar(255)
   /// From the validation API.
   valId            String?       @unique @map("val_id") @db.VarChar(100)

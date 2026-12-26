@@ -9,6 +9,7 @@ import { JobRegistry } from '../../jobs/job-registry';
 import { PAYMENT_GATEWAY, type GatewayValidation, type PaymentGateway } from '../../ports/payment-gateway';
 import { money } from '../courses/courses.service';
 import { enqueue } from '../notifications/outbox';
+import { PaymentMethodsService } from './payment-methods.service';
 
 type GatewayEventType = Prisma.PaymentGatewayEventCreateInput['eventType'];
 type Outcome = Prisma.PaymentGatewayEventCreateInput['processingOutcome'];
@@ -32,6 +33,7 @@ export class PaymentsService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly registry: JobRegistry,
+    private readonly methods: PaymentMethodsService,
     @Inject(PAYMENT_GATEWAY) private readonly gateway: PaymentGateway,
     @Inject(ENV) private readonly env: Env,
   ) {}
@@ -47,6 +49,7 @@ export class PaymentsService implements OnModuleInit {
     const o = await this.prisma.db.order.findUnique({ where: { id: orderId }, include: { user: { select: { fullName: true, email: true } } } });
     if (!o || o.userId !== ctx.userId) throw new AppError('NOT_FOUND');
     if (o.status !== 'PENDING') throw new AppError('ORDER_NOT_PAYABLE');
+    await this.methods.require('SSLCOMMERZ');
     const tranId = newTranId();
     // DB: ORDER_EXPIRED, PAYMENT_AMOUNT_MISMATCH, PAYMENT_ATTEMPTS_EXCEEDED (order row locked).
     const payment = await withAudit(this.prisma.db, ctx, (tx) => tx.payment.create({ data: { orderId, tranId, amount: o.totalAmount } }), { action: 'PAYMENT_STARTED' });
@@ -63,6 +66,32 @@ export class PaymentsService implements OnModuleInit {
       this.log.error(`initSession ${tranId}: ${(e as Error).message}`);
       throw e;
     }
+  }
+
+  /**
+   * Manual bKash (D-059): the student already sent the money and gives the number and transaction id. The payment waits
+   * ON_HOLD for an admin (`review`); the DB queues the "needs review" email. `val_id` is unique, so an id works once.
+   */
+  async submitBkash(ctx: RequestCtx, orderId: string, d: { payerNumber: string; transactionId: string }) {
+    const o = await this.prisma.db.order.findUnique({ where: { id: orderId } });
+    if (!o || o.userId !== ctx.userId) throw new AppError('NOT_FOUND');
+    if (o.status !== 'PENDING') throw new AppError('ORDER_NOT_PAYABLE');
+    await this.methods.require('BKASH');
+    await withAudit(
+      this.prisma.db,
+      ctx,
+      async (tx) => {
+        const p = await tx.payment.create({ data: { orderId, tranId: newTranId(), amount: o.totalAmount, method: 'BKASH', payerAccount: d.payerNumber, bankTranId: d.transactionId, cardType: 'bKash' } });
+        // The insert locked the order, so a second submission waits here and then sees the first.
+        const waiting = await tx.$queryRaw<unknown[]>`SELECT id FROM payments WHERE order_id = ${orderId} AND status = 'ON_HOLD' FOR SHARE`;
+        if (waiting.length) throw new AppError('ORDER_NOT_PAYABLE');
+        await tx.payment.update({ where: { id: p.id }, data: { status: 'ON_HOLD', valId: `BKASH:${d.transactionId}`, validatedAmount: o.totalAmount, validatedCurrency: 'BDT', requiresReview: true } });
+      },
+      { action: 'BKASH_PAYMENT_SUBMITTED' },
+    ).catch((e) => {
+      if ((e as { code?: string }).code === 'P2002') throw new AppError('TRANSACTION_ID_USED');
+      throw e;
+    });
   }
 
   // ------------------------------------------------------------------ gateway messages
@@ -155,27 +184,42 @@ export class PaymentsService implements OnModuleInit {
     else if (tab === 'stuck') ids = (await this.prisma.db.$queryRaw<{ id: string }[]>`SELECT id FROM v_stale_pending_payments ORDER BY initiated_at`).map((r) => r.id);
     else ids = (await this.prisma.db.payment.findMany({ where: { status: tab === 'duplicates' ? 'DUPLICATE' : { in: ['FAILED', 'CANCELLED', 'EXPIRED'] } }, orderBy: { initiatedAt: 'desc' }, select: { id: true } })).map((r) => r.id);
     const slice = ids.slice((page - 1) * pageSize, page * pageSize);
-    const rows = await this.prisma.db.payment.findMany({ where: { id: { in: slice } }, include: { order: { select: { orderNo: true, userId: true, courseTitle: true, status: true } }, refunds: { where: { status: 'COMPLETED' }, select: { amount: true } } } });
+    const rows = await this.prisma.db.payment.findMany({ where: { id: { in: slice } }, include: { order: { select: { orderNo: true, userId: true, courseTitle: true, status: true, user: { select: { id: true, fullName: true, email: true } } } }, refunds: { where: { status: 'COMPLETED' }, select: { amount: true } } } });
     const byId = new Map(rows.map((r) => [r.id, r]));
     const items = slice.map((id) => byId.get(id)!).map((p) => ({
-      id: p.id, orderId: p.orderId, orderNo: p.order.orderNo, orderStatus: p.order.status, courseTitle: p.order.courseTitle, userId: p.order.userId, tranId: p.tranId,
+      id: p.id, orderId: p.orderId, orderNo: p.order.orderNo, orderStatus: p.order.status, courseTitle: p.order.courseTitle, userId: p.order.userId, student: p.order.user, tranId: p.tranId,
+      method: p.method, payerAccount: p.payerAccount, transactionId: p.method === 'BKASH' ? p.bankTranId : null,
       amount: money(p.amount), refunded: money(p.refunds.reduce((s, r) => s.add(r.amount), new Prisma.Decimal(0))), status: p.status, riskLevel: p.riskLevel, riskTitle: p.riskTitle,
       requiresReview: p.requiresReview, reviewNote: p.reviewNote, failureReason: p.failureReason, initiatedAt: p.initiatedAt, validatedAt: p.validatedAt,
     }));
     return { items, page, pageSize, total: ids.length };
   }
 
-  /** ON_HOLD → VALIDATED (pays the order, DB) or REJECTED (money owed back). DB: REVIEW_REQUIRED, PAYMENT_INVALID_TRANSITION. */
+  /**
+   * ON_HOLD → VALIDATED (pays the order, DB) or REJECTED (the gateway has the money: owed back). A refused bKash payment is
+   * FAILED instead: nothing was confirmed, so no money is booked, the student is told why and may send the same id again.
+   */
   async review(ctx: RequestCtx, paymentId: string, decision: 'release' | 'refuse', note: string) {
     const p = await this.prisma.db.payment.findUnique({ where: { id: paymentId } });
     if (!p) throw new AppError('NOT_FOUND');
+    const refusedBkash = p.method === 'BKASH' && decision === 'refuse';
     await withAudit(
       this.prisma.db,
       ctx,
-      (tx) => tx.payment.update({ where: { id: paymentId }, data: { status: decision === 'release' ? 'VALIDATED' : 'REJECTED', reviewedById: ctx.userId, reviewedAt: new Date(), reviewNote: note } }),
+      async (tx) => {
+        const reviewed = { reviewedById: ctx.userId, reviewedAt: new Date(), reviewNote: note };
+        const n = await tx.payment.updateMany({
+          where: { id: paymentId, status: 'ON_HOLD' },
+          data: refusedBkash
+            ? { ...reviewed, status: 'FAILED', failureReason: note.slice(0, 500), requiresReview: false, valId: null, validatedAmount: null, validatedCurrency: null, validatedAt: null }
+            : { ...reviewed, status: decision === 'release' ? 'VALIDATED' : 'REJECTED' },
+        });
+        if (!n.count) throw new AppError('PAYMENT_FINAL'); // someone else decided first
+        if (refusedBkash) await enqueue(tx, { eventType: 'PAYMENT_REJECTED', aggregateType: 'payment', aggregateId: paymentId, dedupeKey: `payment_rejected:${paymentId}` });
+      },
       { action: decision === 'release' ? 'PAYMENT_RELEASED' : 'PAYMENT_REFUSED', reason: note },
     );
-    return (await this.adminPayments('review', 1, 1000)).items.find((x) => x.id === paymentId) ?? { id: paymentId, status: decision === 'release' ? 'VALIDATED' : 'REJECTED' };
+    return (await this.adminPayments('review', 1, 1000)).items.find((x) => x.id === paymentId) ?? { id: paymentId, status: refusedBkash ? 'FAILED' : decision === 'release' ? 'VALIDATED' : 'REJECTED' };
   }
 
   // ------------------------------------------------------------------ jobs
@@ -214,6 +258,7 @@ export class PaymentsService implements OnModuleInit {
       ? await this.prisma.db.payment.findFirst({ where: { id: d.paymentId, orderId: d.orderId } })
       : await this.prisma.db.payment.findFirst({ where: { orderId: d.orderId, status: 'VALIDATED' } });
     if (!payment) throw new AppError('REFUND_PAYMENT_NOT_CAPTURED');
+    if (payment.method === 'BKASH' && d.method === 'GATEWAY') throw new AppError('VALIDATION_FAILED', { fields: { method: 'INVALID' } }); // sent back by hand
     if (d.overrideWindow && !d.overrideReason) throw new AppError('VALIDATION_FAILED', { fields: { overrideReason: 'REQUIRED' } });
     const emptiesOrder = order.totalAmount.sub(order.refundedAmount).lte(d.amount); // the refund that empties the order ends access (DB doc default)
     const refund = await withAudit(

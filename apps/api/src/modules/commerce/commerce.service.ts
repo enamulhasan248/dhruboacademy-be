@@ -67,7 +67,8 @@ export class CommerceService {
    */
   async createOrder(ctx: RequestCtx, d: { courseId: string; expectedPrice: number; couponCode?: string }) {
     const userId = ctx.userId!;
-    const pending = await this.prisma.db.order.findFirst({ where: { userId, courseId: d.courseId, status: 'PENDING' } });
+    const pending = await this.prisma.db.order.findFirst({ where: { userId, courseId: d.courseId, status: 'PENDING' }, include: { payments: { where: { status: 'ON_HOLD' }, select: { id: true } } } });
+    if (pending?.payments.length) return this.orderView(pending.id, userId); // its payment waits for an admin: never replaced
     const pendingExpired = !!pending && pending.expiresAt <= new Date();
     const wantCode = d.couponCode?.trim().toUpperCase() || null;
     if (pending && !pendingExpired && (pending.couponCode ?? null) === wantCode && pending.listPrice.eq(d.expectedPrice)) return this.orderView(pending.id, userId);
@@ -108,7 +109,7 @@ export class CommerceService {
       id: o.id, orderNo: o.orderNo, status: o.status, courseId: o.courseId, courseSlug: o.course.slug, courseTitle: o.courseTitle,
       listPrice: money(o.listPrice), discountAmount: money(o.discountAmount), totalAmount: money(o.totalAmount), refundedAmount: money(o.refundedAmount),
       couponCode: o.couponCode, currency: o.currency, expiresAt: o.expiresAt, paidAt: o.paidAt, createdAt: o.createdAt, enrolled,
-      payments: o.payments.map((p) => ({ id: p.id, tranId: p.tranId, amount: money(p.amount), status: p.status, cardType: p.cardType, failureReason: p.failureReason, requiresReview: p.requiresReview, initiatedAt: p.initiatedAt, validatedAt: p.validatedAt, failedAt: p.failedAt })),
+      payments: o.payments.map((p) => ({ id: p.id, tranId: p.tranId, amount: money(p.amount), status: p.status, method: p.method, payerAccount: p.payerAccount, transactionId: p.method === 'BKASH' ? p.bankTranId : null, cardType: p.cardType, failureReason: p.failureReason, requiresReview: p.requiresReview, initiatedAt: p.initiatedAt, validatedAt: p.validatedAt, failedAt: p.failedAt })),
       refunds: o.refunds.map((r) => ({ id: r.id, amount: money(r.amount), status: r.status, method: r.method, requestedAt: r.requestedAt, completedAt: r.completedAt })),
     };
   }
