@@ -1,16 +1,17 @@
 import { Body, Controller, Get, Param, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { CourseRole, Perm } from '../../common/auth/decorators';
+import { CourseRole, Perm, Roles } from '../../common/auth/decorators';
 import { IdPipe } from '../../common/ids';
 import { PageQuery } from '../../common/pagination';
 import { Ctx, type RequestCtx } from '../../common/request-context';
 import { ProgressDto } from './learning.dto';
 import { LearningService } from './learning.service';
 
-/** S-03, S-06 (api-contract.md Learning). Ownership: always the caller's own rows. */
+/** S-03, S-06 (api-contract.md Learning). Ownership: always the caller's own rows. Students only (D-055). */
 @ApiTags('learning')
 @ApiBearerAuth()
+@Roles('STUDENT')
 @Controller('me')
 export class LearningController {
   constructor(private readonly learning: LearningService) {}

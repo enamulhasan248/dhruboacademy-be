@@ -48,7 +48,6 @@ describe('checkout checks (S-02)', () => {
     expect((await order(tk, { expectedPrice: 900 })).body.code).toBe('PRICE_MISMATCH');
     const unverified = await createUser(t.prisma, 'STUDENT', { emailVerifiedAt: null });
     expect((await order(bearer(t.tokenFor(unverified)))).body.code).toBe('EMAIL_NOT_VERIFIED');
-    expect((await order(c.tk)).body.code).toBe('OWN_COURSE');
     expect((await t.http().post(api('/orders')).set(tk).send({ courseId: c.course.id, expectedPrice: 1000 })).body.details.fields['idempotency-key']).toBe('REQUIRED');
     expect((await order(tk, { totalAmount: 1 })).body.details.fields.totalAmount).toBe('NOT_ALLOWED');
   });

@@ -19,12 +19,12 @@ export class CommunityController {
     return this.community.publicList(q);
   }
 
-  @ApiBearerAuth() @Get('me/reviews/:courseId')
+  @ApiBearerAuth() @Roles('STUDENT') @Get('me/reviews/:courseId')
   mine(@Ctx() ctx: RequestCtx, @Param('courseId', IdPipe) courseId: string) {
     return this.community.mine(ctx, courseId);
   }
 
-  @ApiBearerAuth() @Throttle({ default: { limit: 20, ttl: 60_000 } }) @Put('me/reviews/:courseId')
+  @ApiBearerAuth() @Roles('STUDENT') @Throttle({ default: { limit: 20, ttl: 60_000 } }) @Put('me/reviews/:courseId')
   save(@Ctx() ctx: RequestCtx, @Param('courseId', IdPipe) courseId: string, @Body() dto: ReviewDto) {
     return this.community.create(ctx, courseId, dto);
   }
