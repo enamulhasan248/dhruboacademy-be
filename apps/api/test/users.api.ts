@@ -23,13 +23,25 @@ describe('GET/PATCH /me (S-01)', () => {
   });
 
   it('edits the profile; an email change clears verification and queues a new link', async () => {
-    const u = await createUser(t.prisma, 'STUDENT');
+    const u = await createUser(t.prisma, 'TEACHER');
     const r = await t.http().patch('/api/v1/me').set(bearer(t.tokenFor(u))).send({ fullName: 'নতুন নাম', preferredLocale: 'en', email: `new-${u.email}` });
     expect(r.body).toMatchObject({ fullName: 'নতুন নাম', preferredLocale: 'en', email: `new-${u.email}`, emailVerifiedAt: null });
     expect(await t.prisma.outboxEvent.count({ where: { aggregateId: u.id, eventType: 'EMAIL_VERIFICATION_REQUESTED' } })).toBe(1);
-    const other = await createUser(t.prisma, 'STUDENT');
+    const other = await createUser(t.prisma, 'TEACHER');
     expect((await t.http().patch('/api/v1/me').set(bearer(t.tokenFor(other))).send({ email: `NEW-${u.email.toUpperCase()}` })).body.code).toBe('EMAIL_TAKEN');
     expect((await t.http().patch('/api/v1/me').set(bearer(t.tokenFor(other))).send({ role: 'PLATFORM_ADMIN' })).status).toBe(422);
+  });
+
+  it('a student cannot change their email or phone; the rest of the profile still saves', async () => {
+    const u = await createUser(t.prisma, 'STUDENT');
+    const patch = (body: object) => t.http().patch('/api/v1/me').set(bearer(t.tokenFor(u))).send(body);
+    const email = await patch({ fullName: 'Hacked', email: `new-${u.email}` });
+    expect(email.status).toBe(422);
+    expect(email.body.details.fields.email).toBe('NOT_ALLOWED');
+    expect((await patch({ phone: '+8801700000000' })).status).toBe(422);
+    expect(await t.prisma.user.findUniqueOrThrow({ where: { id: u.id } })).toMatchObject({ email: u.email, phone: null, fullName: u.fullName, emailVerifiedAt: expect.any(Date) });
+    // Web versions before this rule send the unchanged email with every save.
+    expect((await patch({ fullName: 'New Name', email: u.email })).body).toMatchObject({ fullName: 'New Name', email: u.email });
   });
 });
 

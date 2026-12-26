@@ -5,6 +5,7 @@ import { RedisService } from '../src/infra/redis';
 import { JobRegistry } from '../src/jobs/job-registry';
 import { CourseCache } from '../src/modules/courses/course-cache';
 import { withSystem } from '@shikhi/db';
+import { randomUUID } from 'node:crypto';
 import { bearer, createTestApp, createUser, expectMatrix, personas, resetRateLimits, type TestApp } from './helpers';
 
 let t: TestApp;
@@ -36,19 +37,39 @@ describe('create + list (T-02)', () => {
     expect(r.status).toBe(201);
     const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '');
     expect(r.body).toMatchObject({ slug, status: 'DRAFT', price: '0.00', currency: 'BDT', myRole: 'COURSE_ADMIN', courseAdminId: p.users.TEACHER.id, lockVersion: 0 });
-    const again = await t.http().post(api('/courses')).set(as('TEACHER')).send({ title, language: 'en' });
+    // A different title with the same Latin letters still gets its own slug.
+    const again = await t.http().post(api('/courses')).set(as('TEACHER')).send({ title: `${title}!`, language: 'en' });
     expect(again.body.slug).toMatch(new RegExp(`^${slug}-[0-9a-f]{6}$`));
     // Bangla is no longer a course language; a Bangla title still gets a slug.
     expect((await t.http().post(api('/courses')).set(as('TEACHER')).send({ title: 'x', language: 'bn' })).status).toBe(422);
-    const bangla = await t.http().post(api('/courses')).set(as('TEACHER')).send({ title: 'বাংলা ব্যাকরণ' });
+    const bangla = await t.http().post(api('/courses')).set(as('TEACHER')).send({ title: `বাংলা ব্যাকরণ ${'আ'.repeat(1 + (Date.now() % 200))}` });
     expect(bangla.body.language).toBe('en');
     expect(bangla.body.slug).toMatch(/^course(-[0-9a-f]{6})?$/);
     expect((await t.http().post(api('/courses')).set(as('STUDENT')).send({ title: 'x', language: 'en' })).status).toBe(404);
-    expect((await t.http().post(api('/courses')).set(as('TEACHER')).send({ title: 'x', language: 'en', slug: again.body.slug })).body.code).toBe('SLUG_TAKEN');
+    expect((await t.http().post(api('/courses')).set(as('TEACHER')).send({ title: `Other ${title}`, language: 'en', slug: again.body.slug })).body.code).toBe('SLUG_TAKEN');
     const mine = await t.http().get(api('/studio/courses')).set(as('TEACHER'));
     expect(mine.body.map((c: { id: string }) => c.id)).toEqual(expect.arrayContaining([r.body.id, again.body.id]));
     const others = await t.http().get(api('/studio/courses')).set(as('COURSE_TEACHER'));
     expect(others.body.map((c: { id: string }) => c.id)).not.toContain(r.body.id);
+  });
+
+  it('two courses cannot share a name: refused on create and on rename; a deleted course frees its name', async () => {
+    const title = `Same name ${Date.now()}`;
+    const create = (who: Parameters<typeof as>[0], name: string) => t.http().post(api('/courses')).set(as(who)).send({ title: name, slug: `s-${randomUUID()}` });
+    const first = await create('TEACHER', title);
+    expect(first.status).toBe(201);
+    for (const name of [title, `  ${title.toUpperCase()} `]) {
+      const dup = await create('COURSE_ADMIN', name); // another teacher's course counts too
+      expect(dup.status).toBe(409);
+      expect(dup.body).toMatchObject({ code: 'DUPLICATE', details: { fields: { title: 'TAKEN' } } });
+    }
+    const patch = (id: string, body: object) => t.http().patch(api(`/courses/${id}`)).set(as('TEACHER')).send(body);
+    const second = (await create('TEACHER', `${title} চাঁদ`)).body;
+    expect((await create('TEACHER', `${title} চাদ`)).status).toBe(201); // the DB collation calls these equal; they are not
+    expect((await patch(second.id, { lockVersion: 0, title })).body.details.fields.title).toBe('TAKEN');
+    expect((await patch(second.id, { lockVersion: 0, title: second.title, subtitle: 'Saved' })).status).toBe(200); // its own name
+    await t.http().delete(api(`/courses/${first.body.id}`)).set(as('TEACHER')).send({ reason: 'test' }).expect(204);
+    expect((await create('TEACHER', title)).status).toBe(201);
   });
 });
 
@@ -56,8 +77,9 @@ describe('edit (T-02, CA-03)', () => {
   it('optimistic lock, price for the course admin only, gateway minimum, slug redirect', async () => {
     const c = p.course;
     const v = (await detail(c.id)).lockVersion;
+    const renamed = `Renamed ${Date.now()}`;
     const patch = (who: Parameters<typeof as>[0], body: object) => t.http().patch(api(`/courses/${c.id}`)).set(as(who)).send(body);
-    expect((await patch('COURSE_TEACHER', { lockVersion: v, title: 'Renamed' })).body).toMatchObject({ title: 'Renamed', lockVersion: v + 1, myRole: 'TEACHER' });
+    expect((await patch('COURSE_TEACHER', { lockVersion: v, title: renamed })).body).toMatchObject({ title: renamed, lockVersion: v + 1, myRole: 'TEACHER' });
     expect((await patch('COURSE_TEACHER', { lockVersion: v, title: 'Again' })).body.code).toBe('STALE_WRITE');
     expect((await patch('COURSE_TEACHER', { lockVersion: v + 1, price: 1500 })).body.details.fields.price).toBe('NOT_ALLOWED');
     expect((await patch('COURSE_ADMIN', { lockVersion: v + 1, price: 5 })).body.code).toBe('PRICE_BELOW_GATEWAY_MIN');
@@ -86,7 +108,7 @@ describe('publish / unpublish / delete (CA-02)', () => {
   it('needs a published lesson; queues cache invalidation; unpublish; delete', async () => {
     const admin = await createUser(t.prisma, 'TEACHER');
     const tk = bearer(t.tokenFor(admin));
-    const c = (await t.http().post(api('/courses')).set(tk).send({ title: 'Publish me', language: 'en' })).body;
+    const c = (await t.http().post(api('/courses')).set(tk).send({ title: `Publish me ${Date.now()}`, language: 'en' })).body;
     expect((await t.http().post(api(`/courses/${c.id}/publish`)).set(tk)).body.code).toBe('COURSE_HAS_NO_PUBLISHED_LESSONS');
     await publishableCourse(tk, c.id);
     const pub = await t.http().post(api(`/courses/${c.id}/publish`)).set(tk);

@@ -103,8 +103,10 @@ export class UsersService {
   // ---- profile (S-01) ----
   async updateMe(ctx: RequestCtx, d: { fullName?: string; preferredLocale?: 'en' | 'bn'; bio?: string | null; headline?: string; avatarMediaId?: null; email?: string }) {
     const id = ctx.userId!;
-    if (d.email && (await this.emailTaken(d.email, id))) throw new AppError('EMAIL_TAKEN');
     const before = await this.findById(id);
+    // The unchanged address is accepted: older web versions send it with every save.
+    if (ctx.role === 'STUDENT' && d.email !== undefined && d.email !== before?.email) throw new AppError('VALIDATION_FAILED', { fields: { email: 'NOT_ALLOWED' } });
+    if (d.email && (await this.emailTaken(d.email, id))) throw new AppError('EMAIL_TAKEN');
     await withAudit(
       this.prisma.db,
       ctx,
