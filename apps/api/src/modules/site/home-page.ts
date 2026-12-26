@@ -8,6 +8,11 @@ import { CAROUSEL_PAGES, get, MAX_URL, RE, str, type SlotError } from './site-co
 export const HOME = { maxSections: 30, popular: 12, mentors: 8, reviews: 6, courses: 4, items: 8, faq: 10, stats: 4 } as const;
 /** Exactly one of each; they can be moved and edited, not removed or hidden. The footer is always last. */
 export const REQUIRED = ['popular', 'mentors', 'reviews', 'footer'] as const;
+/** Required too, but of types an admin may also add more of: known by their ids. */
+export const REQUIRED_IDS = { why: ['features', 'about'], faq: ['faq', 'faq'] } as const;
+/** The headline above the carousel and the last words of the page, until an admin changes them. */
+export const DEFAULT_HERO = { line1: 'Master HSC Science.', line2: 'Conquer Your Board Exams.', body: 'Recorded classes, PDF notes, MCQ model tests & live mentorship in Bangla and English.' };
+export const DEFAULT_CLOSE = { title: 'The sky turns. Dhrubo stays.', body: 'Dhrubo (ধ্রুব) is the Pole Star, the one star that holds still while the others circle it. Pick a course and start from there.' };
 export const EXTRA = ['features', 'text', 'imageText', 'courses', 'stats', 'cta', 'faq', 'cards'] as const;
 export const FOOTER_PAGES = ['/courses', '/teachers', '/about', '/contact', '/privacy', '/terms', '/refund-policy'] as const;
 /** Icons a feature card may use (names of the web's icon set). */
@@ -53,8 +58,9 @@ export function homeCourseIds(raw: unknown) {
 }
 
 /**
- * { page: { bg, light, dark, gap }, sections: [{ id, type, on, kicker, kShow, title, sub, style, …type fields }] }.
- * Drafts may be incomplete; `publish` adds the "must be filled" rules and blocks custom colours below 3:1.
+ * { page: { bg, light, dark, gap }, hero: { line1, line2, body }, close: { title, body }, sections: [{ id, type, on, kicker, kShow, title, sub, style, …type fields }] }.
+ * Drafts may be incomplete; `publish` adds the "must be filled" rules and blocks a custom colour below 3:1.
+ * The site is dark only: `light` colours are kept as saved, never shown or checked.
  */
 export function checkHomePage(raw: unknown, opts: { publish: boolean; imageOk: (url: string) => boolean; courseOk: (id: string) => boolean }) {
   const errors: Record<string, SlotError> = {};
@@ -119,7 +125,7 @@ export function checkHomePage(raw: unknown, opts: { publish: boolean; imageOk: (
       width: oneOf(get(v, 'width'), ['narrow', 'normal', 'wide'] as const, 'normal'),
       align: oneOf(get(v, 'align'), ['center', 'left'] as const, 'center'),
     };
-    if (need && y.bg === 'color') for (const m of ['light', 'dark'] as const) if (contrastOf(y, m) < 3) errors[`${at}.${m}`] = 'CONTRAST';
+    if (need && y.bg === 'color' && contrastOf(y, 'dark') < 3) errors[`${at}.dark`] = 'CONTRAST';
     return y;
   };
 
@@ -130,7 +136,7 @@ export function checkHomePage(raw: unknown, opts: { publish: boolean; imageOk: (
       errors[`${at}.type`] = 'INVALID';
       return null;
     }
-    const on = required || get(r, 'on') !== false;
+    const on = required || (id in REQUIRED_IDS && REQUIRED_IDS[id as keyof typeof REQUIRED_IDS][0] === type) || get(r, 'on') !== false;
     if (type === 'footer') {
       const links = list(`${at}.links`, get(r, 'links'), FOOTER_PAGES.length, 1).map((l, i) => ({
         page: oneOf(get(l, 'page'), FOOTER_PAGES, '/courses'),
@@ -216,6 +222,7 @@ export function checkHomePage(raw: unknown, opts: { publish: boolean; imageOk: (
     const n = sections.filter((s) => s.type === t).length;
     if (n !== 1) errors[`required.${t}`] = n ? 'TOO_MANY' : 'REQUIRED';
   }
+  for (const [id, [type, name]] of Object.entries(REQUIRED_IDS)) if (!sections.some((s) => s.id === id && s.type === type)) errors[`required.${name}`] = 'REQUIRED';
   if (sections.at(-1)?.type !== 'footer') errors['required.footer'] ??= 'INVALID';
   const page = {
     bg: oneOf(get(raw, 'page.bg'), ['brand', 'solid'] as const, 'brand'),
@@ -223,5 +230,8 @@ export function checkHomePage(raw: unknown, opts: { publish: boolean; imageOk: (
     dark: hex(get(raw, 'page.dark'), '#060a09'),
     gap: oneOf(get(raw, 'page.gap'), ['s', 'm', 'l'] as const, 'm'),
   };
-  return { content: { page, sections } as Record<string, unknown>, errors };
+  // Missing altogether: a page saved before they could be edited.
+  const hero = get(raw, 'hero') ? { line1: text('hero.line1', get(raw, 'hero.line1'), 60, true), line2: text('hero.line2', get(raw, 'hero.line2'), 60), body: text('hero.body', get(raw, 'hero.body'), 160) } : DEFAULT_HERO;
+  const close = get(raw, 'close') ? { title: text('close.title', get(raw, 'close.title'), 80, true), body: text('close.body', get(raw, 'close.body'), 240) } : DEFAULT_CLOSE;
+  return { content: { page, hero, close, sections } as Record<string, unknown>, errors };
 }
