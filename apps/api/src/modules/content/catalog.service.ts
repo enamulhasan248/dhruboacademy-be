@@ -200,7 +200,7 @@ export class CatalogService {
 
   private async assertCanSee(c: { id: string; status: string }, ctx: RequestCtx) {
     if (c.status === 'PUBLISHED' || ctx.role === 'PLATFORM_ADMIN') return;
-    if (ctx.userId && ((await this.access.roleOf(ctx.userId, c.id)) || (await this.prisma.db.enrollment.count({ where: { userId: ctx.userId, courseId: c.id, status: 'ACTIVE' } })))) return;
+    if (ctx.userId && ((await this.access.roleOf(ctx.userId, c.id)) || (ctx.role === 'STUDENT' && (await this.prisma.db.enrollment.count({ where: { userId: ctx.userId, courseId: c.id, status: 'ACTIVE' } }))))) return;
     throw new AppError('NOT_FOUND');
   }
 

@@ -76,7 +76,7 @@ export class AttemptsService {
         options: (quiz.shuffleOptions ? shuffle(q.options) : byKey(q.options)).map((o) => ({ id: o.id, label: o.label, isCorrect: o.isCorrect })),
       })),
     };
-    const isTeacherPreview = !!(await this.access.roleOf(ctx.userId!, quiz.courseId));
+    const isTeacherPreview = ctx.role !== 'STUDENT'; // staff attempts never count (D-055)
     try {
       const a = await withAudit(
         this.prisma.db,

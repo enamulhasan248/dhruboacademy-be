@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import { Roles } from '../../common/auth/decorators';
 import { IdPipe } from '../../common/ids';
 import { Idempotent } from '../../common/idempotency';
 import { Ctx, type RequestCtx } from '../../common/request-context';
@@ -8,9 +9,10 @@ import { PaymentsService } from '../payments/payments.service';
 import { CouponCheckDto, CreateOrderDto, OrderListQuery } from './commerce.dto';
 import { CommerceService } from './commerce.service';
 
-/** Checkout (S-02, S-07). Every route is the caller's own data. */
+/** Checkout (S-02, S-07). Every route is the caller's own data. Students only (D-055). */
 @ApiTags('checkout')
 @ApiBearerAuth()
+@Roles('STUDENT')
 @Controller()
 export class CommerceController {
   constructor(

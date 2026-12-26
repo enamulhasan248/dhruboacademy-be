@@ -78,6 +78,7 @@ export class LearningService {
 
   // ---- A-04 manual access (platform admin; DB: GRANT_FORBIDDEN for anyone else) ----
   async grant(ctx: RequestCtx, userId: string, courseId: string, reason: string) {
+    if (await this.prisma.db.user.count({ where: { id: userId, role: { not: 'STUDENT' } } })) throw new AppError('VALIDATION_FAILED', { fields: { userId: 'NOT_A_STUDENT' } }); // D-055
     const existing = await this.prisma.db.enrollment.findUnique({ where: { userId_courseId: { userId, courseId } } });
     if (existing?.status === 'ACTIVE') throw new AppError('ALREADY_ENROLLED');
     const e = await withAudit(
